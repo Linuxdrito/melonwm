@@ -716,7 +716,7 @@ void handle_xdg_decoration_mode_request(struct wl_listener *listener,
 	Client *c = wl_container_of(listener, c, set_decoration_mode);
 	struct wlr_xdg_toplevel_decoration_v1 *deco = data;
 
-	if (c->surface.xdg->initialized) {
+	if (c->xdg->initialized) {
 		
 		enum wlr_xdg_toplevel_decoration_v1_mode requested_mode =
 			deco->requested_mode;

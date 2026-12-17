@@ -10,6 +10,7 @@ VERSION_NUM := 0.19.15
 VERSION := $(VERSION_NUM)
 
 OBJDIR := build
+.DEFAULT_GOAL := all
 
 OPTFLAGS ?= -O3 -flto -march=native
 BASE_LDFLAGS := $(filter -flto%,$(OPTFLAGS))
@@ -77,7 +78,7 @@ $(foreach x,$(PROTO_XMLS),$(eval $(call PROTO_RULE,$(x))))
 MELONWC_SRC := $(shell find src -name '*.c')
 MELONWC_OBJ := $(patsubst src/%.c,$(OBJDIR)/melonwc/src/%.o,$(MELONWC_SRC)) $(patsubst $(OBJDIR)/%.c,$(OBJDIR)/melonwc/%.o,$(PROTO_SRCS))
 MMSG_SRC := mmsg/mmsg.c src/common/log.c src/common/util.c
-MMSG_OBJ := $(patsubst %.c,$(OBJDIR)/mmsg/%.o,$(MMSG_SRC)) $(patsubst $(OBJDIR)/%.c,$(OBJDIR)/mmsg/proto/%.o,$(PROTO_SRCS))
+MMSG_OBJ := $(patsubst %.c,$(OBJDIR)/mmsg-obj/%.o,$(MMSG_SRC)) $(patsubst $(OBJDIR)/%.c,$(OBJDIR)/mmsg-obj/proto/%.o,$(PROTO_SRCS))
 
 all: $(OBJDIR)/melon $(OBJDIR)/mmsg
 
@@ -97,11 +98,11 @@ $(OBJDIR)/melonwc/%.o: $(OBJDIR)/%.c $(PROTO_HDRS)
 	@mkdir -p $(dir $@)
 	$(CC) $(INCLUDES) $(MELONWC_CFLAGS) -MMD -MP -c $< -o $@
 
-$(OBJDIR)/mmsg/proto/%.o: $(OBJDIR)/%.c $(PROTO_HDRS)
+$(OBJDIR)/mmsg-obj/proto/%.o: $(OBJDIR)/%.c $(PROTO_HDRS)
 	@mkdir -p $(dir $@)
 	$(CC) $(INCLUDES) $(MMSG_CFLAGS) -MMD -MP -c $< -o $@
 
-$(OBJDIR)/mmsg/%.o: %.c $(PROTO_HDRS)
+$(OBJDIR)/mmsg-obj/%.o: %.c $(PROTO_HDRS)
 	@mkdir -p $(dir $@)
 	$(CC) $(INCLUDES) $(MMSG_CFLAGS) -MMD -MP -c $< -o $@
 

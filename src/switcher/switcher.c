@@ -521,8 +521,8 @@ bool switcher_candidate(Client *c) {
 }
 
 void switcher_content_size(Client *c, float *w, float *h) {
-	*w = c->surface.xdg->geometry.width;
-	*h = c->surface.xdg->geometry.height;
+	*w = c->xdg->geometry.width;
+	*h = c->xdg->geometry.height;
 }
 
 const float switcher_panel_color[4] = {0.09f, 0.09f, 0.11f, 0.92f};

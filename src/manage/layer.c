@@ -434,9 +434,9 @@ bool popup_unconstrain(Popup *popup) {
 		constraint_box.height = usable.height;
 	} else {
 		constraint_box.x =
-			usable.x - (c->geom.x + c->bw - c->surface.xdg->current.geometry.x);
+			usable.x - (c->geom.x + c->bw - c->xdg->current.geometry.x);
 		constraint_box.y =
-			usable.y - (c->geom.y + c->bw - c->surface.xdg->current.geometry.y);
+			usable.y - (c->geom.y + c->bw - c->xdg->current.geometry.y);
 		constraint_box.width = usable.width;
 		constraint_box.height = usable.height;
 	}

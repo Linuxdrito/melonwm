@@ -53,7 +53,7 @@
 static const char broken[] = "broken";
 
 struct wlr_surface *client_surface(Client *c) {
-	return c->surface.xdg->surface;
+	return c->xdg->surface;
 }
 
 bool client_stay_focused_blocks(Client *incoming) {
@@ -143,7 +143,7 @@ void client_activate_surface(struct wlr_surface *s, int32_t activated) {
 }
 
 const char *client_get_appid(Client *c) {
-	return c->surface.xdg->toplevel->app_id ? c->surface.xdg->toplevel->app_id
+	return c->xdg->toplevel->app_id ? c->xdg->toplevel->app_id
 											: "broken";
 }
 
@@ -155,7 +155,7 @@ uint32_t get_client_tag_idx(const Client *c) {
 
 int32_t client_get_pid(Client *c) {
 	pid_t pid;
-	wl_client_get_credentials(c->surface.xdg->client->client, &pid, NULL, NULL);
+	wl_client_get_credentials(c->xdg->client->client, &pid, NULL, NULL);
 	return pid;
 }
 void client_get_clip(Client *c, struct wlr_box *clip) {
@@ -167,8 +167,8 @@ void client_get_clip(Client *c, struct wlr_box *clip) {
 	};
 
 
-	clip->x = c->surface.xdg->geometry.x;
-	clip->y = c->surface.xdg->geometry.y;
+	clip->x = c->xdg->geometry.x;
+	clip->y = c->xdg->geometry.y;
 }
 
 void client_surface_get_source_box(struct wlr_surface *surface,
@@ -199,24 +199,24 @@ void client_surface_get_source_box(struct wlr_surface *surface,
 }
 
 void client_get_geometry(Client *c, struct wlr_box *geom) {
-	*geom = c->surface.xdg->geometry;
+	*geom = c->xdg->geometry;
 }
 
 Client *client_get_parent(Client *c) {
 	Client *p = NULL;
-	if (c->surface.xdg->toplevel->parent)
+	if (c->xdg->toplevel->parent)
 		toplevel_from_wlr_surface(
-			c->surface.xdg->toplevel->parent->base->surface, &p, NULL);
+			c->xdg->toplevel->parent->base->surface, &p, NULL);
 	return p;
 }
 int32_t client_has_children(Client *c) {
 	 
 
-	return wl_list_length(&c->surface.xdg->link) > 1;
+	return wl_list_length(&c->xdg->link) > 1;
 }
 
 const char *client_get_title(Client *c) {
-	return c->surface.xdg->toplevel->title ? c->surface.xdg->toplevel->title
+	return c->xdg->toplevel->title ? c->xdg->toplevel->title
 										   : "broken";
 }
 int32_t client_is_float_type(Client *c) {
@@ -224,7 +224,7 @@ int32_t client_is_float_type(Client *c) {
 	struct wlr_xdg_toplevel_state state;
 
 
-	toplevel = c->surface.xdg->toplevel;
+	toplevel = c->xdg->toplevel;
 	state = toplevel->current;
 	return toplevel->parent || (state.min_width != 0 && state.min_height != 0 &&
 								(state.min_width == state.max_width ||
@@ -264,8 +264,8 @@ void client_notify_enter(struct wlr_surface *s, struct wlr_keyboard *kb) {
 void client_send_close(Client *c) {
 	if (!c)
 		return;
-	if (c->surface.xdg && c->surface.xdg->toplevel)
-		wlr_xdg_toplevel_send_close(c->surface.xdg->toplevel);
+	if (c->xdg && c->xdg->toplevel)
+		wlr_xdg_toplevel_send_close(c->xdg->toplevel);
 }
 void client_set_border_color(Client *c, const float color[4]) {
 	wlr_scene_rect_set_color(c->border, color);
@@ -281,10 +281,10 @@ void client_set_state_colors(Client *c, const float border_color[4],
 }
 
 static void client_notify_fullscreen(Client *c, int32_t fullscreen) {
-	if (c->surface.xdg->toplevel->scheduled.fullscreen == (bool)fullscreen)
+	if (c->xdg->toplevel->scheduled.fullscreen == (bool)fullscreen)
 		return;
 
-	wlr_xdg_toplevel_set_fullscreen(c->surface.xdg->toplevel, fullscreen);
+	wlr_xdg_toplevel_set_fullscreen(c->xdg->toplevel, fullscreen);
 }
 
 void client_set_scale(struct wlr_surface *s, float scale) {
@@ -294,18 +294,18 @@ void client_set_scale(struct wlr_surface *s, float scale) {
 
 uint32_t client_set_size(Client *c, uint32_t width, uint32_t height,
 						 bool force_configure) {
-	if ((int32_t)width == c->surface.xdg->toplevel->current.width &&
-		(int32_t)height == c->surface.xdg->toplevel->current.height)
+	if ((int32_t)width == c->xdg->toplevel->current.width &&
+		(int32_t)height == c->xdg->toplevel->current.height)
 		return 0;
 
-	return wlr_xdg_toplevel_set_size(c->surface.xdg->toplevel, (int32_t)width,
+	return wlr_xdg_toplevel_set_size(c->xdg->toplevel, (int32_t)width,
 									 (int32_t)height);
 }
 
 void client_set_maximized(Client *c, bool maximized) {
 	struct wlr_xdg_toplevel *toplevel;
 
-	toplevel = c->surface.xdg->toplevel;
+	toplevel = c->xdg->toplevel;
 	wlr_xdg_toplevel_set_maximized(toplevel, maximized);
 	return;
 }
@@ -313,11 +313,11 @@ void client_set_maximized(Client *c, bool maximized) {
 void client_set_tiled(Client *c, uint32_t edges) {
 	struct wlr_xdg_toplevel *toplevel;
 
-	toplevel = c->surface.xdg->toplevel;
+	toplevel = c->xdg->toplevel;
 
-	if (wl_resource_get_version(c->surface.xdg->toplevel->resource) >=
+	if (wl_resource_get_version(c->xdg->toplevel->resource) >=
 		XDG_TOPLEVEL_STATE_TILED_RIGHT_SINCE_VERSION) {
-		wlr_xdg_toplevel_set_tiled(c->surface.xdg->toplevel, edges);
+		wlr_xdg_toplevel_set_tiled(c->xdg->toplevel, edges);
 	}
 
 	if (c->force_fakemaximize) {
@@ -343,11 +343,11 @@ void client_sync_tiled_hint(Client *c) {
 
 
 int32_t client_wants_fullscreen(Client *c) {
-	return c->surface.xdg->toplevel->requested.fullscreen;
+	return c->xdg->toplevel->requested.fullscreen;
 }
 
 static void client_move_to_requested_fullscreen_output(Client *c) {
-		!c->surface.xdg->toplevel || !client_surface(c)->mapped || !c->mon)
+	if (!c->xdg->toplevel || !client_surface(c)->mapped || !c->mon)
 		return;
 
 	if (!client_wants_fullscreen(c))
@@ -357,7 +357,7 @@ static void client_move_to_requested_fullscreen_output(Client *c) {
 		return;
 
 	struct wlr_output *output =
-		c->surface.xdg->toplevel->requested.fullscreen_output;
+		c->xdg->toplevel->requested.fullscreen_output;
 	if (!output || output == c->mon->wlr_output)
 		return;
 
@@ -371,12 +371,12 @@ static void client_move_to_requested_fullscreen_output(Client *c) {
 bool client_request_minimize(Client *c, void *data) {
 
 
-	return c->surface.xdg->toplevel->requested.minimized;
+	return c->xdg->toplevel->requested.minimized;
 }
 
 bool client_request_maximize(Client *c, void *data) {
 
-	return c->surface.xdg->toplevel->requested.maximized;
+	return c->xdg->toplevel->requested.maximized;
 }
 
 void client_set_size_bound(Client *c) {
@@ -384,7 +384,7 @@ void client_set_size_bound(Client *c) {
 	struct wlr_xdg_toplevel_state state;
 
 
-	toplevel = c->surface.xdg->toplevel;
+	toplevel = c->xdg->toplevel;
 	state = toplevel->current;
 	if ((uint32_t)c->geom.width - 2 * c->bw < state.min_width &&
 		state.min_width > 0) {
@@ -1048,7 +1048,7 @@ void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
 		}
 
 		if (r->is_once &&
-			(!c->surface.xdg->initial_commit)) {
+			(!c->xdg->initial_commit)) {
 			r->is_once_applied = 1;
 		}
 
@@ -1102,9 +1102,9 @@ void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
 	}
 
 	if (!rule_set_mon && client_wants_fullscreen(c) && !c->isfullscreen &&
-		c->surface.xdg && c->surface.xdg->toplevel) {
+		c->xdg && c->xdg->toplevel) {
 		struct wlr_output *fsout =
-			c->surface.xdg->toplevel->requested.fullscreen_output;
+			c->xdg->toplevel->requested.fullscreen_output;
 		if (fsout)
 			fs_mon = fsout->data;
 	}
@@ -1142,7 +1142,7 @@ void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
 	
 	c->pid = client_get_pid(c);
 	if (!c->no_swallow && !c->isfloating && !client_is_float_type(c) &&
-		!c->surface.xdg->initial_commit) {
+		!c->xdg->initial_commit) {
 		Client *p = client_find_terminal(c);
 		if (p && !p->isminimized) {
 			c->swallowing = p;
@@ -1342,7 +1342,7 @@ void handle_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	c = toplevel->base->data = ecalloc(1, sizeof(*c));
 	c->animation_type_open = ANIM_TYPE_UNSET;
 	c->animation_type_close = ANIM_TYPE_UNSET;
-	c->surface.xdg = toplevel->base;
+	c->xdg = toplevel->base;
 	c->bw = config.borderpx;
 
 	LISTEN(&toplevel->base->surface->events.commit, &c->commit,
@@ -1494,7 +1494,7 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 	c->scene = client_surface(c)->data =
 		wlr_scene_tree_create(server.layers[LyrTile]);
 	wlr_scene_node_set_enabled(&c->scene->node, false);
-	c->scene_surface = wlr_scene_xdg_surface_create(c->scene, c->surface.xdg);
+	c->scene_surface = wlr_scene_xdg_surface_create(c->scene, c->xdg);
 	c->surface_clip = (struct wlr_box){0};
 	melonwc_scene_node_set(&c->scene->node, c->type, c);
 
@@ -1519,7 +1519,7 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 	c->ext_foreign_toplevel->data = c;
 
 	c->image_capture_tree = wlr_scene_xdg_surface_create(
-		&c->image_capture_scene->tree, c->surface.xdg);
+		&c->image_capture_scene->tree, c->xdg);
 
 	
 
@@ -1591,7 +1591,7 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 }
 
 static bool client_xdg_size_pending(Client *c) {
-	struct wlr_xdg_toplevel_state *state = &c->surface.xdg->toplevel->current;
+	struct wlr_xdg_toplevel_state *state = &c->xdg->toplevel->current;
 
 	return state->width != (int32_t)(c->geom.width - 2 * (int32_t)c->bw) ||
 		   state->height != (int32_t)(c->geom.height - 2 * (int32_t)c->bw);
@@ -1604,7 +1604,7 @@ void handle_client_commit(struct wl_listener *listener, void *data) {
  
 
 
-	if (c->surface.xdg->initial_commit) {
+	if (c->xdg->initial_commit) {
 		
 		init_client_properties(c);
 		client_set_rules(c, NULL, NULL);
@@ -1613,7 +1613,7 @@ void handle_client_commit(struct wl_listener *listener, void *data) {
 		}
 		client_set_monitor(c, NULL, 0, true);
 
-		uint32_t serial = wlr_xdg_surface_schedule_configure(c->surface.xdg);
+		uint32_t serial = wlr_xdg_surface_schedule_configure(c->xdg);
 		if (serial > 0) {
 			c->configure_serial = serial;
 		}
@@ -1626,10 +1626,10 @@ void handle_client_commit(struct wl_listener *listener, void *data) {
 		if (!c->ignore_maximize)
 			wm_caps |= WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE;
 
-		wlr_xdg_toplevel_set_wm_capabilities(c->surface.xdg->toplevel, wm_caps);
+		wlr_xdg_toplevel_set_wm_capabilities(c->xdg->toplevel, wm_caps);
 
 		if (c->mon) {
-			wlr_xdg_toplevel_set_bounds(c->surface.xdg->toplevel,
+			wlr_xdg_toplevel_set_bounds(c->xdg->toplevel,
 										c->mon->w.width - 2 * c->bw,
 										c->mon->w.height - 2 * c->bw);
 		}
@@ -1648,11 +1648,11 @@ void handle_client_commit(struct wl_listener *listener, void *data) {
 		return;
 
 	if (c->configure_serial &&
-		c->configure_serial <= c->surface.xdg->current.configure_serial)
+		c->configure_serial <= c->xdg->current.configure_serial)
 		c->configure_serial = 0;
 
 	if (!c->dirty) {
-		new_geo = &c->surface.xdg->geometry;
+		new_geo = &c->xdg->geometry;
 		 
 
 
@@ -1665,7 +1665,7 @@ void handle_client_commit(struct wl_listener *listener, void *data) {
 
 	resize(c, c->geom, (ResizeOpts){.interact = 0});
 
-	new_geo = &c->surface.xdg->geometry;
+	new_geo = &c->xdg->geometry;
 	c->xdg_geo_x = new_geo->x;
 	c->xdg_geo_y = new_geo->y;
 	c->dirty = client_xdg_size_pending(c);
@@ -1880,7 +1880,7 @@ void handle_client_request_maximize(struct wl_listener *listener, void *data) {
 		client_is_parked(c))
 		return;
 
-	if (!c->surface.xdg->initialized) {
+	if (!c->xdg->initialized) {
 		return;
 	}
 

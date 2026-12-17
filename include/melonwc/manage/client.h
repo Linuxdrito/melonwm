@@ -52,7 +52,7 @@ enum { UP, DOWN, LEFT, RIGHT, UNDIR, ALLDIR };
 struct Client {
 	 
 	uint32_t type; 
-	struct wlr_box geom, pending, float_geom, animainit_geom,
+	struct wlr_box geom, current, pending, float_geom, animainit_geom,
 		drag_begin_geom;  
 	Monitor *mon;
 	struct wlr_scene_tree *scene;

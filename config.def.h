@@ -38,9 +38,9 @@
 		.height = -1, __VA_ARGS__                                              \
 	}
 
-#define BIND(mod, key, fn, ...)                                                \
+#define BIND(modifier, key, fn, ...)                                                \
 	{                                                                          \
-		.mod = (mod),                                                          \
+		.mod = (modifier),                                                          \
 		.keysymcode =                                                          \
 			{                                                                  \
 				.keysym = (key), .type = KEY_TYPE_SYM, .unresolved = true     \
@@ -49,15 +49,15 @@
 		.isdefaultmode = true                                                 \
 	}
 
-#define MBIND(mod, button, fn, ...)                                            \
+#define MBIND(modifier, btn, fn, ...)                                            \
 	{                                                                          \
-		.mod = (mod), .button = (button), .func = (fn),                       \
+		.mod = (modifier), .button = (btn), .func = (fn),                       \
 		.arg = { __VA_ARGS__ }, .mode = "default", .isdefaultmode = true      \
 	}
 
-#define GBIND(motion, fingers, fn, ...)                                        \
+#define GBIND(motion_type, fingers, fn, ...)                                        \
 	{                                                                          \
-		.motion = (motion), .fingers_count = (fingers), .func = (fn),         \
+		.motion = (motion_type), .fingers_count = (fingers), .func = (fn),         \
 		.arg = { __VA_ARGS__ }, .mode = "default", .isdefaultmode = true      \
 	}
 
