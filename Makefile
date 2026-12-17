@@ -4,13 +4,10 @@ ASAN ?= 0
 CC ?= cc
 PKG_CONFIG ?= pkg-config
 WAYLAND_SCANNER ?= wayland-scanner
+STRIP ?= strip
 
 VERSION_NUM := 0.19.15
-ifeq ($(shell git rev-parse --is-inside-work-tree 2>/dev/null),true)
-VERSION := $(VERSION_NUM)($(shell git rev-parse --short HEAD 2>/dev/null))
-else
-VERSION := $(VERSION_NUM)(release)
-endif
+VERSION := $(VERSION_NUM)
 
 OBJDIR := build
 
@@ -25,33 +22,28 @@ endif
 endif
 
 BASE_CFLAGS := -g $(OPTFLAGS) -U_FORTIFY_SOURCE -Wno-unused-function -Wno-unused-parameter -DWLR_USE_UNSTABLE -D_POSIX_C_SOURCE=200809L
-MANGO_CFLAGS := $(BASE_CFLAGS) -Wno-unused-result -DVERSION=\"$(VERSION)\"
+MELONWC_CFLAGS := $(BASE_CFLAGS) -Wno-unused-result -DVERSION=\"$(VERSION)\"
 MMSG_CFLAGS := $(BASE_CFLAGS)
-NAG_CFLAGS := $(BASE_CFLAGS)
 
 ifeq ($(shell $(PKG_CONFIG) --exists scenefx-0.5 && echo 1),1)
-MANGO_CFLAGS += -DMANGO_SCENEFX
+MELONWC_CFLAGS += -DMELONWC_SCENEFX
 endif
 
-MANGO_LDFLAGS :=
+MELONWC_LDFLAGS :=
 ifeq ($(ASAN),1)
-MANGO_CFLAGS += -fsanitize=address -fno-omit-frame-pointer -fno-optimize-sibling-calls
-MANGO_LDFLAGS += -fsanitize=address
+MELONWC_CFLAGS += -fsanitize=address -fno-omit-frame-pointer -fno-optimize-sibling-calls
+MELONWC_LDFLAGS += -fsanitize=address
 endif
 
 INCLUDES := -I. -Iinclude -I$(OBJDIR)
 
-MANGO_PKGS := libdrm "wayland-server >= 1.23.1" "wlroots-0.20 >= 0.20.0" xkbcommon "libinput >= 1.27.1" wayland-client libpcre2-8 "scenefx-0.5 >= 0.5.0" pixman-1 libcjson pangocairo glesv2
-MANGO_CFLAGS += $(shell $(PKG_CONFIG) --cflags $(MANGO_PKGS))
-MANGO_LIBS := -lm $(shell $(PKG_CONFIG) --libs $(MANGO_PKGS))
+MELONWC_PKGS := libdrm "wayland-server >= 1.23.1" "wlroots-0.20 >= 0.20.0" xkbcommon "libinput >= 1.27.1" wayland-client libpcre2-8 "scenefx-0.5 >= 0.5.0" pixman-1 libcjson pangocairo glesv2
+MELONWC_CFLAGS += $(shell $(PKG_CONFIG) --cflags $(MELONWC_PKGS))
+MELONWC_LIBS := -lm $(shell $(PKG_CONFIG) --libs $(MELONWC_PKGS))
 
 MMSG_PKGS := wayland-client "wlroots-0.20 >= 0.20.0" libpcre2-8
 MMSG_CFLAGS += $(shell $(PKG_CONFIG) --cflags $(MMSG_PKGS))
 MMSG_LIBS := $(shell $(PKG_CONFIG) --libs $(MMSG_PKGS))
-
-NAG_PKGS := wayland-client pangocairo
-NAG_CFLAGS += $(shell $(PKG_CONFIG) --cflags $(NAG_PKGS))
-NAG_LIBS := $(shell $(PKG_CONFIG) --libs $(NAG_PKGS))
 
 WL_PROTO_DIR := $(shell $(PKG_CONFIG) --variable=pkgdatadir wayland-protocols)
 
@@ -82,39 +74,28 @@ $(OBJDIR)/$(basename $(notdir $(1)))-protocol.h $(OBJDIR)/$(basename $(notdir $(
 endef
 $(foreach x,$(PROTO_XMLS),$(eval $(call PROTO_RULE,$(x))))
 
-MANGO_SRC := $(shell find src -name '*.c')
-MANGO_OBJ := $(patsubst src/%.c,$(OBJDIR)/mango/src/%.o,$(MANGO_SRC)) $(patsubst $(OBJDIR)/%.c,$(OBJDIR)/mango/%.o,$(PROTO_SRCS))
+MELONWC_SRC := $(shell find src -name '*.c')
+MELONWC_OBJ := $(patsubst src/%.c,$(OBJDIR)/melonwc/src/%.o,$(MELONWC_SRC)) $(patsubst $(OBJDIR)/%.c,$(OBJDIR)/melonwc/%.o,$(PROTO_SRCS))
 MMSG_SRC := mmsg/mmsg.c src/common/log.c src/common/util.c
 MMSG_OBJ := $(patsubst %.c,$(OBJDIR)/mmsg/%.o,$(MMSG_SRC)) $(patsubst $(OBJDIR)/%.c,$(OBJDIR)/mmsg/proto/%.o,$(PROTO_SRCS))
-NAG_SRC := mangonag/mangonag.c $(OBJDIR)/wlr-layer-shell-unstable-v1-protocol.c $(OBJDIR)/xdg-shell-protocol.c
-NAG_OBJ := $(patsubst %.c,$(OBJDIR)/mangonag/%.o,$(NAG_SRC))
 
-$(OBJDIR)/wlr-layer-shell-unstable-v1-client-protocol.h: protocols/wlr-layer-shell-unstable-v1.xml
-	@mkdir -p $(OBJDIR)
-	$(WAYLAND_SCANNER) client-header $< $@
+all: $(OBJDIR)/melon $(OBJDIR)/mmsg
 
-$(OBJDIR)/xdg-shell-client-protocol.h: $(WL_PROTO_DIR)/stable/xdg-shell/xdg-shell.xml
-	@mkdir -p $(OBJDIR)
-	$(WAYLAND_SCANNER) client-header $< $@
-
-all: $(OBJDIR)/mango $(OBJDIR)/mmsg $(OBJDIR)/mangonag
-
-$(OBJDIR)/mango: $(MANGO_OBJ)
-	$(CC) $(LDFLAGS) $(BASE_LDFLAGS) $(MANGO_LDFLAGS) -o $@ $(MANGO_OBJ) $(MANGO_LIBS)
+$(OBJDIR)/melon: $(MELONWC_OBJ)
+	$(CC) $(LDFLAGS) $(BASE_LDFLAGS) $(MELONWC_LDFLAGS) -o $@ $(MELONWC_OBJ) $(MELONWC_LIBS)
+	$(STRIP) $@
 
 $(OBJDIR)/mmsg: $(MMSG_OBJ)
 	$(CC) $(LDFLAGS) $(BASE_LDFLAGS) -o $@ $(MMSG_OBJ) $(MMSG_LIBS)
+	$(STRIP) $@
 
-$(OBJDIR)/mangonag: $(NAG_OBJ)
-	$(CC) $(LDFLAGS) $(BASE_LDFLAGS) -o $@ $(NAG_OBJ) $(NAG_LIBS)
-
-$(OBJDIR)/mango/src/%.o: src/%.c $(PROTO_HDRS)
+$(OBJDIR)/melonwc/src/%.o: src/%.c $(PROTO_HDRS)
 	@mkdir -p $(dir $@)
-	$(CC) $(INCLUDES) $(MANGO_CFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(INCLUDES) $(MELONWC_CFLAGS) -MMD -MP -c $< -o $@
 
-$(OBJDIR)/mango/%.o: $(OBJDIR)/%.c $(PROTO_HDRS)
+$(OBJDIR)/melonwc/%.o: $(OBJDIR)/%.c $(PROTO_HDRS)
 	@mkdir -p $(dir $@)
-	$(CC) $(INCLUDES) $(MANGO_CFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(INCLUDES) $(MELONWC_CFLAGS) -MMD -MP -c $< -o $@
 
 $(OBJDIR)/mmsg/proto/%.o: $(OBJDIR)/%.c $(PROTO_HDRS)
 	@mkdir -p $(dir $@)
@@ -124,23 +105,19 @@ $(OBJDIR)/mmsg/%.o: %.c $(PROTO_HDRS)
 	@mkdir -p $(dir $@)
 	$(CC) $(INCLUDES) $(MMSG_CFLAGS) -MMD -MP -c $< -o $@
 
-$(OBJDIR)/mangonag/%.o: %.c $(OBJDIR)/wlr-layer-shell-unstable-v1-client-protocol.h $(OBJDIR)/xdg-shell-client-protocol.h
-	@mkdir -p $(dir $@)
-	$(CC) $(INCLUDES) $(NAG_CFLAGS) -MMD -MP -c $< -o $@
-
 install: all
 	install -d $(DESTDIR)$(PREFIX)/bin
-	install -m 755 $(OBJDIR)/mango $(OBJDIR)/mmsg $(OBJDIR)/mangonag $(DESTDIR)$(PREFIX)/bin/
+	install -m 755 $(OBJDIR)/melon $(OBJDIR)/mmsg $(DESTDIR)$(PREFIX)/bin/
 	install -d $(DESTDIR)$(PREFIX)/share/wayland-sessions $(DESTDIR)$(PREFIX)/share/xdg-desktop-portal
-	install -m 644 assets/mango.desktop $(DESTDIR)$(PREFIX)/share/wayland-sessions/
-	install -m 644 assets/mango-portals.conf $(DESTDIR)$(PREFIX)/share/xdg-desktop-portal/
+	install -m 644 assets/melonwc.desktop $(DESTDIR)$(PREFIX)/share/wayland-sessions/
+	install -m 644 assets/melonwc-portals.conf $(DESTDIR)$(PREFIX)/share/xdg-desktop-portal/
 	install -d $(DESTDIR)$(PREFIX)/lib/systemd/user
-	install -m 644 assets/mango-session.target $(DESTDIR)$(PREFIX)/lib/systemd/user/
+	install -m 644 assets/melonwc-session.target $(DESTDIR)$(PREFIX)/lib/systemd/user/
 
 clean:
 	find $(OBJDIR) -name '*.o' -exec rm -f {} + 2>/dev/null; \
 	find $(OBJDIR) -name '*.d' -exec rm -f {} + 2>/dev/null; \
-	rm -f $(OBJDIR)/mango $(OBJDIR)/mmsg $(OBJDIR)/mangonag $(PROTO_HDRS) $(PROTO_SRCS) $(OBJDIR)/wlr-layer-shell-unstable-v1-client-protocol.h $(OBJDIR)/xdg-shell-client-protocol.h
+	rm -f $(OBJDIR)/melon $(OBJDIR)/mmsg $(PROTO_HDRS) $(PROTO_SRCS)
 
 .PHONY: all install clean
 

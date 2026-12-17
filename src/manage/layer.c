@@ -1,17 +1,16 @@
-#include "mango/manage/layer.h"
-#include "mango/animation/common.h"
-#include "mango/animation/layer.h"
-#include "mango/common/log.h"
-#include "mango/common/scene_node.h"
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/ext-protocol/text-input.h"
-#include "mango/input/pointer.h"
-#include "mango/ipc/ipc.h"
-#include "mango/layout/arrange.h"
-#include "mango/manage/client.h"
-#include "mango/manage/monitor.h"
-#include "mango/workspace_overview/workspace_overview.h"
+#include "melonwc/manage/layer.h"
+#include "melonwc/animation/common.h"
+#include "melonwc/animation/layer.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/scene_node.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/ext-protocol/text-input.h"
+#include "melonwc/input/pointer.h"
+#include "melonwc/ipc/ipc.h"
+#include "melonwc/layout/arrange.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/manage/monitor.h"
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
@@ -48,7 +47,7 @@ void layer_focus(LayerSurface *l) {
 		return;
 
 	client_focus(NULL, 0);
-	mango_im_relay_set_focus(server.input_method_relay,
+	melonwc_im_relay_set_focus(server.input_method_relay,
 							 l->layer_surface->surface);
 	client_notify_enter(l->layer_surface->surface,
 						wlr_seat_get_keyboard(server.seat));
@@ -276,7 +275,6 @@ void handle_layer_surface_map(struct wl_listener *listener, void *data) {
 	
 	arrange_layers(l->mon);
 	reset_exclusive_layers_focus(l->mon);
-	workspace_overview_layers_changed(l);
 	printstatus(IPC_WATCH_LAST_OPEN_SURFACE);
 }
 
@@ -319,8 +317,7 @@ void handle_layer_surface_commit(struct wl_listener *listener, void *data) {
 	
 	if (l->mapped && !layer_surface->surface->buffer) {
 		wlr_scene_node_set_enabled(&l->scene->node, false);
-		workspace_overview_layers_changed(l);
-		return;
+			return;
 	} else {
 		wlr_scene_node_set_enabled(&l->scene->node, true);
 	}
@@ -368,8 +365,7 @@ void handle_layer_surface_commit(struct wl_listener *listener, void *data) {
 	if (layer_surface->current.committed == 0 && !mapped_changed) {
 		 
 
-		workspace_overview_layers_changed(l);
-		return;
+			return;
 	}
 	l->mapped = layer_surface->surface->mapped;
 
@@ -394,7 +390,6 @@ void handle_layer_surface_commit(struct wl_listener *listener, void *data) {
 		reset_exclusive_layers_focus(l->mon);
 	}
 
-	workspace_overview_layers_changed(l);
 
 	if (mapped_changed) {
 		pointer_process_motion(0, NULL, 0, 0, 0, 0);
@@ -413,7 +408,7 @@ bool popup_unconstrain(Popup *popup) {
 
 	struct wlr_scene_node *parent_node = wlr_popup->parent->data;
 	if (!parent_node) {
-		mango_error(true, WLR_ERROR, "Popup parent has no scene node");
+		melonwc_error(true, WLR_ERROR, "Popup parent has no scene node");
 		return false;
 	}
 
@@ -570,9 +565,9 @@ void handle_new_layer_surface(struct wl_listener *listener, void *data) {
 		layer_surface->current.layer < ZWLR_LAYER_SHELL_V1_LAYER_TOP
 			? server.layers[LyrTop]
 			: scene_layer);
-	mango_scene_node_set(&l->scene->node, LayerShell, l);
+	melonwc_scene_node_set(&l->scene->node, LayerShell, l);
 	 
-	mango_scene_node_set(&l->popups->node, LayerShell, l);
+	melonwc_scene_node_set(&l->popups->node, LayerShell, l);
 
 	LISTEN(&l->scene->node.events.destroy, &l->destroy,
 		   handle_layer_node_destroy);
@@ -607,7 +602,6 @@ void handle_layer_surface_unmap(struct wl_listener *listener, void *data) {
 
 	if (l->layer_surface->output && (l->mon = l->layer_surface->output->data))
 		arrange_layers(l->mon);
-	workspace_overview_layers_changed(l);
 
 	reset_exclusive_layers_focus(l->mon);
 

@@ -1,8 +1,8 @@
-#include "mango/layout/tag_ratio.h"
-#include "mango/common/server.h"
-#include "mango/layout/layout.h"
-#include "mango/manage/client.h"
-#include "mango/manage/monitor.h"
+#include "melonwc/layout/tag_ratio.h"
+#include "melonwc/common/server.h"
+#include "melonwc/layout/layout.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/manage/monitor.h"
 #include <stdlib.h>
 
 struct TagRatioNode {
@@ -10,8 +10,6 @@ struct TagRatioNode {
 	double master_mfact;
 	double master_weight;
 	double stack_weight;
-	float grid_col;
-	float grid_row;
 	bool seen;
 	struct TagRatioNode *all_next;
 };
@@ -22,23 +20,7 @@ struct TagRatioState {
 };
 
 bool layout_uses_tag_ratios(const Layout *layout) {
-	if (!layout)
-		return false;
-	switch (layout->id) {
-	case TILE:
-	case GRID:
-	case DECK:
-	case CENTER_TILE:
-	case RIGHT_TILE:
-	case VERTICAL_TILE:
-	case VERTICAL_GRID:
-	case VERTICAL_DECK:
-	case FAIR:
-	case VERTICAL_FAIR:
-		return true;
-	default:
-		return false;
-	}
+	return layout && layout->id == TILE;
 }
 
 static struct TagRatioNode *find_ratio_node(struct TagRatioState *state,
@@ -61,8 +43,6 @@ static struct TagRatioNode *ratio_node_create(struct TagRatioState *state,
 	node->master_mfact = mfact;
 	node->master_weight = 1.0;
 	node->stack_weight = 1.0;
-	node->grid_col = 1.0f;
-	node->grid_row = 1.0f;
 	node->all_next = state->all_first;
 	state->all_first = node;
 	state->count++;
@@ -170,8 +150,6 @@ void tag_ratio_state_seed_client(Client *c) {
 	node->master_mfact = c->master_mfact_per;
 	node->master_weight = c->master_size_weight;
 	node->stack_weight = c->stack_size_weight;
-	node->grid_col = c->grid_col_per;
-	node->grid_row = c->grid_row_per;
 }
 
 static void sync_tag_ratio_state_to_clients(Monitor *m, uint32_t tag) {
@@ -186,8 +164,6 @@ static void sync_tag_ratio_state_to_clients(Monitor *m, uint32_t tag) {
 		c->master_mfact_per = node->master_mfact;
 		c->master_size_weight = node->master_weight;
 		c->stack_size_weight = node->stack_weight;
-		c->grid_col_per = node->grid_col;
-		c->grid_row_per = node->grid_row;
 	}
 }
 
@@ -206,8 +182,6 @@ void sync_tag_ratio_state_from_clients(Monitor *m, uint32_t tag) {
 		node->master_mfact = c->master_mfact_per;
 		node->master_weight = c->master_size_weight;
 		node->stack_weight = c->stack_size_weight;
-		node->grid_col = c->grid_col_per;
-		node->grid_row = c->grid_row_per;
 	}
 }
 
@@ -280,8 +254,6 @@ void tag_ratio_state_copy(Monitor *target, uint32_t dst_tag,
 			continue;
 		copy->master_weight = node->master_weight;
 		copy->stack_weight = node->stack_weight;
-		copy->grid_col = node->grid_col;
-		copy->grid_row = node->grid_row;
 	}
 }
 

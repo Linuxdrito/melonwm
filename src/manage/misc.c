@@ -1,19 +1,17 @@
-#include "mango/manage/misc.h"
-#include "mango/animation/layer.h"
-#include "mango/common/log.h"
-#include "mango/common/scene_node.h"
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/data/static_keymap.h"
-#include "mango/input/pointer.h"
-#include "mango/input/seat.h"
-#include "mango/layout/arrange.h"
-#include "mango/manage/client.h"
-#include "mango/manage/drag_drop.h"
-#include "mango/manage/layer.h"
-#include "mango/manage/monitor.h"
-#include "mango/overview/overview.h"
-#include "mango/workspace_overview/workspace_overview.h"
+#include "melonwc/manage/misc.h"
+#include "melonwc/animation/layer.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/scene_node.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/data/static_keymap.h"
+#include "melonwc/input/pointer.h"
+#include "melonwc/input/seat.h"
+#include "melonwc/layout/arrange.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/manage/drag_drop.h"
+#include "melonwc/manage/layer.h"
+#include "melonwc/manage/monitor.h"
 
 #include <ctype.h>
 #include <drm_fourcc.h>
@@ -57,12 +55,6 @@ static void refresh_capture_shields(void) {
 			continue;
 		}
 		arrange(c->mon, false, false);
-		if (client_drag_card_active(c)) {
-			client_drag_card_layout(c);
-		}
-		if (c->ov_card_tree) {
-			overview_layout_card(c);
-		}
 	}
 
 	Monitor *m;
@@ -77,7 +69,6 @@ static void refresh_capture_shields(void) {
 			}
 		}
 	}
-	workspace_overview_refresh_capture_shields();
 }
 
 static const LayoutMapping layout_mappings[] = {
@@ -256,13 +247,13 @@ bool layer_ignores_focus(LayerSurface *l) {
 }
 
 void node_at_point(double x, double y, struct wlr_surface **psurface,
-				   Client **pc, LayerSurface **pl, MangoBarDecoration **bar,
+				   Client **pc, LayerSurface **pl, MelonwcBarDecoration **bar,
 				   double *nx, double *ny) {
 	struct wlr_scene_node *node = NULL;
 	struct wlr_surface *surface = NULL;
 	Client *c = NULL;
 	LayerSurface *l = NULL;
-	MangoBarDecoration *mangobar = NULL;
+	MelonwcBarDecoration *melonwcbar = NULL;
 	int32_t layer;
 	Client *ovc = NULL;
 
@@ -282,11 +273,11 @@ void node_at_point(double x, double y, struct wlr_surface **psurface,
 		 
 
 		node =
-			mango_scene_node_at(&server.layers_wrap[layer]->node, x, y, nx, ny);
+			melonwc_scene_node_at(&server.layers_wrap[layer]->node, x, y, nx, ny);
 		if (!node)
 			continue;
 
-		MangoSceneNode *data = mango_scene_node_find(node);
+		MelonwcSceneNode *data = melonwc_scene_node_find(node);
 
 		Monitor *cm = monitor_at_point(x, y);
 		if (cm && cm->special_dim_rect && cm->special_dim_rect->node.enabled &&
@@ -294,7 +285,7 @@ void node_at_point(double x, double y, struct wlr_surface **psurface,
 			c = NULL;
 			l = NULL;
 			surface = NULL;
-			mangobar = NULL;
+			melonwcbar = NULL;
 			break;
 		}
 
@@ -315,7 +306,7 @@ void node_at_point(double x, double y, struct wlr_surface **psurface,
 				l = data->owner;
 			} else if (data->type == GroupBar || data->type == TabBar ||
 					   data->type == TitleMessageBar) {
-				mangobar = data->owner;
+				melonwcbar = data->owner;
 			} else if (data->type == XDGShell) {
 				c = data->owner;
 			}
@@ -341,22 +332,8 @@ void node_at_point(double x, double y, struct wlr_surface **psurface,
 	if (pl)
 		*pl = l;
 	if (bar)
-		*bar = mangobar;
-
-	if (server.selected_monitor && server.selected_monitor->isoverview) {
-		ovc = client_at_point(x, y);
-
-		if (ovc && (!l || layer_ignores_focus(l))) {
-			if (pc)
-				*pc = ovc;
-			if (psurface)
-				*psurface = ovc ? client_surface(ovc) : NULL;
-			if (pl)
-				*pl = NULL;
-			if (bar)
-				*bar = NULL;
-		}
-	}
+		*bar = melonwcbar;
+	(void)ovc;
 }
  
 
@@ -495,7 +472,7 @@ void handle_idle_inhibitor_destroy(struct wl_listener *listener, void *data) {
 }
 
 void session_lock_cleanup(SessionLock *lock, int32_t unlock) {
-	mango_seat_keyboard_notify_clear_focus(server.seat);
+	melonwc_seat_keyboard_notify_clear_focus(server.seat);
 	server.session_locked = !unlock;
 
 	if (unlock && server.locked_bg->node.enabled) {
@@ -624,7 +601,7 @@ void handle_session_destroy(struct wl_listener *listener, void *data) {
 
 	refresh_capture_shields();
 
-	mango_error(true, WLR_DEBUG, "Capture session ended, active count: %d",
+	melonwc_error(true, WLR_DEBUG, "Capture session ended, active count: %d",
 				server.active_capture_count);
 	free(tracker);
 }
@@ -662,7 +639,7 @@ capture_source_add_shm_format(struct wlr_ext_image_capture_source_v1 *source,
 	uint32_t *formats = realloc(
 		source->shm_formats, (source->shm_formats_len + 1) * sizeof(*formats));
 	if (formats == NULL) {
-		mango_error(true, WLR_ERROR,
+		melonwc_error(true, WLR_ERROR,
 					"Failed to allocate capture source shm formats");
 		return false;
 	}
@@ -715,7 +692,7 @@ void handle_ext_image_copy_capture_new_session(struct wl_listener *listener,
 
 	struct capture_session_tracker *tracker = calloc(1, sizeof(*tracker));
 	if (!tracker) {
-		mango_error(true, WLR_ERROR,
+		melonwc_error(true, WLR_ERROR,
 					"Failed to allocate capture session tracker");
 		return;
 	}
@@ -729,7 +706,7 @@ void handle_ext_image_copy_capture_new_session(struct wl_listener *listener,
 
 	refresh_capture_shields();
 
-	mango_error(true, WLR_DEBUG,
+	melonwc_error(true, WLR_DEBUG,
 				"New capture session started, active count: %d",
 				server.active_capture_count);
 }
@@ -758,7 +735,7 @@ void handle_drm_lease_request(struct wl_listener *listener, void *data) {
 	struct wlr_drm_lease_v1 *lease = wlr_drm_lease_request_v1_grant(req);
 
 	if (!lease) {
-		mango_error(true, WLR_ERROR, "Failed to grant lease request");
+		melonwc_error(true, WLR_ERROR, "Failed to grant lease request");
 		wlr_drm_lease_request_v1_reject(req);
 	}
 }
@@ -816,7 +793,7 @@ primary_selection_policy(struct wl_client *client) {
 	return policy;
 }
 
-bool mango_global_filter(const struct wl_client *client,
+bool melonwc_global_filter(const struct wl_client *client,
 						 const struct wl_global *global, void *data) {
 	if (client == NULL)
 		return true;

@@ -70,7 +70,7 @@ ISSUES_PER_SECTION = 30
 ISSUES_TO_FETCH = 100
 
 API_BASE = "https://api.github.com"
-DEFAULT_REPO = "mangowm/mango"
+DEFAULT_REPO = "melonwcwm/melonwc"
 DATETIME_FORMAT = "%B %d, %Y %I:%M %p"
 
 
@@ -115,7 +115,7 @@ def auth_headers(token: str | None) -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "mango-top-ranking-issues",
+        "User-Agent": "melonwc-top-ranking-issues",
     }
     if token:
         headers["Authorization"] = f"token {token}"

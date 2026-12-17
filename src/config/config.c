@@ -1,5 +1,5 @@
-#include "mango/config/parse.h"
-#include "mango/config/preset.h"
+#include "melonwc/config/parse.h"
+#include "melonwc/config/preset.h"
 
 #include <libinput.h>
 #include <stdbool.h>
@@ -10,15 +10,14 @@
 #include <wlr/util/log.h>
 #include <xkbcommon/xkbcommon.h>
 
-#include "mango/common/input-event-codes.h"
-#include "mango/common/log.h"
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/dispatch/bind.h"
-#include "mango/input/pointer.h"
-#include "mango/manage/client.h"
+#include "melonwc/common/input-event-codes.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/dispatch/bind.h"
+#include "melonwc/input/pointer.h"
+#include "melonwc/manage/client.h"
 
-const char default_jump_labels[] = "HJKLASDFGQWERTYUIOPZXCVBNM";
 
 
 #pragma GCC diagnostic push
@@ -52,7 +51,7 @@ static void resolve_keybinding_layout(struct xkb_keymap *keymap,
 	char name[64] = {0};
 
 	xkb_keysym_get_name(binding->keysymcode.keysym, name, sizeof(name));
-	mango_error(false, WLR_ERROR,
+	melonwc_error(false, WLR_ERROR,
 				"Key '\033[1m\033[31m%s\033[0m' has no keycode in the "
 				"configured layouts; it is matched by keysym, which depends "
 				"on the active layout\n",
@@ -97,7 +96,7 @@ void config_init(void) {
 	}
 
 	if (config.keymap == NULL) {
-		mango_error(false, WLR_ERROR,
+		melonwc_error(false, WLR_ERROR,
 					"Invalid xkb_rules_* layout; key names are resolved with "
 					"the us layout\n");
 
@@ -169,29 +168,6 @@ void override_config(void) {
 		CLAMP_INT(config.animation_duration_close, 0, 50000);
 	config.animation_duration_focus =
 		CLAMP_INT(config.animation_duration_focus, 0, 50000);
-	config.animation_duration_wsov_open =
-		CLAMP_INT(config.animation_duration_wsov_open, 1, 50000);
-	config.animation_duration_wsov_close =
-		CLAMP_INT(config.animation_duration_wsov_close, 1, 50000);
-	config.animation_duration_wsov_move =
-		CLAMP_INT(config.animation_duration_wsov_move, 1, 50000);
-	config.scroller_default_proportion =
-		CLAMP_FLOAT(config.scroller_default_proportion, 0.1f, 1.0f);
-	config.scroller_default_proportion_single =
-		CLAMP_FLOAT(config.scroller_default_proportion_single, 0.1f, 1.0f);
-	config.scroller_ignore_proportion_single =
-		CLAMP_INT(config.scroller_ignore_proportion_single, 0, 1);
-	config.scroller_focus_center =
-		CLAMP_INT(config.scroller_focus_center, 0, 1);
-	config.scroller_prefer_center =
-		CLAMP_INT(config.scroller_prefer_center, 0, 1);
-	config.scroller_prefer_overspread =
-		CLAMP_INT(config.scroller_prefer_overspread, 0, 1);
-	config.edge_scroller_pointer_focus =
-		CLAMP_INT(config.edge_scroller_pointer_focus, 0, 1);
-	config.edge_scroller_focus_allow_speed =
-		CLAMP_FLOAT(config.edge_scroller_focus_allow_speed, 0.0f, 1000.0f);
-	config.scroller_structs = CLAMP_INT(config.scroller_structs, 0, 1000);
 	config.default_mfact = CLAMP_FLOAT(config.default_mfact, 0.1f, 0.9f);
 	config.default_nmaster = CLAMP_INT(config.default_nmaster, 1, 1000);
 	config.tag_num = CLAMP_INT(config.tag_num, 1, tag_num_MAX);
@@ -201,45 +177,6 @@ void override_config(void) {
 	config.center_when_single_stack =
 		CLAMP_INT(config.center_when_single_stack, 0, 1);
 	config.new_is_master = CLAMP_INT(config.new_is_master, 0, 1);
-	config.dwindle_vsplit = CLAMP_INT(config.dwindle_vsplit, 0, 2);
-	config.dwindle_hsplit = CLAMP_INT(config.dwindle_hsplit, 0, 2);
-	config.dwindle_preserve_split =
-		CLAMP_INT(config.dwindle_preserve_split, 0, 1);
-	config.dwindle_smart_split = CLAMP_INT(config.dwindle_smart_split, 0, 1);
-	config.dwindle_drop_simple_split =
-		CLAMP_INT(config.dwindle_drop_simple_split, 0, 1);
-	config.dwindle_manual_split = CLAMP_INT(config.dwindle_manual_split, 0, 1);
-	config.dwindle_split_ratio =
-		CLAMP_FLOAT(config.dwindle_split_ratio, 0.05f, 0.95f);
-	config.hotarea_size = CLAMP_INT(config.hotarea_size, 1, 1000);
-	config.hotarea_corner = CLAMP_INT(config.hotarea_corner, 0, 3);
-	config.enable_hotarea = CLAMP_INT(config.enable_hotarea, 0, 1);
-	config.hotarea_disable_on_fullscreen =
-		CLAMP_INT(config.hotarea_disable_on_fullscreen, 0, 1);
-	config.overviewgappi = CLAMP_INT(config.overviewgappi, 0, 1000);
-	config.overviewgappo = CLAMP_INT(config.overviewgappo, 0, 1000);
-	config.workspace_overview_focused_dim_opacity =
-		CLAMP_FLOAT(config.workspace_overview_focused_dim_opacity, 0.0f, 1.0f);
-	config.workspace_overview_unfocused_dim_opacity = CLAMP_FLOAT(
-		config.workspace_overview_unfocused_dim_opacity, 0.0f, 1.0f);
-	config.workspace_overview_border_width =
-		CLAMP_INT(config.workspace_overview_border_width, 0, 100);
-	config.workspace_overview_gap =
-		CLAMP_INT(config.workspace_overview_gap, 0, 1000);
-	config.workspace_overview_drag_threshold =
-		CLAMP_INT(config.workspace_overview_drag_threshold, 0, 1000);
-	config.workspace_overview_occupied_keep_seen_tags =
-		CLAMP_INT(config.workspace_overview_occupied_keep_seen_tags, 0, 1);
-	config.workspace_overview_scroll_ratio =
-		CLAMP_FLOAT(config.workspace_overview_scroll_ratio, 0.1f, 1.0f);
-	config.workspace_overview_drag_scroll_speed =
-		CLAMP_FLOAT(config.workspace_overview_drag_scroll_speed, 0.1f, 10.0f);
-	config.workspace_overview_scroll_decel_start_interval = CLAMP_INT(
-		config.workspace_overview_scroll_decel_start_interval, 1, 1000);
-	config.workspace_overview_scroll_decel_gain =
-		CLAMP_FLOAT(config.workspace_overview_scroll_decel_gain, 0.0f, 1.0f);
-	config.overcircle_center_ratio =
-		CLAMP_FLOAT(config.overcircle_center_ratio, 0.1f, 0.9f);
 	config.syncobj_enable = CLAMP_INT(config.syncobj_enable, 0, 1);
 	config.drag_tile_to_tile = CLAMP_INT(config.drag_tile_to_tile, 0, 1);
 	config.allow_tearing = CLAMP_INT(config.allow_tearing, 0, 2);
@@ -279,11 +216,6 @@ void override_config(void) {
 		CLAMP_INT(config.no_border_when_single, 0, 1);
 	config.no_radius_when_single =
 		CLAMP_INT(config.no_radius_when_single, 0, 1);
-	config.monocle_no_border = CLAMP_INT(config.monocle_no_border, 0, 1);
-	config.monocle_no_gap = CLAMP_INT(config.monocle_no_gap, 0, 1);
-	config.monocle_no_radius = CLAMP_INT(config.monocle_no_radius, 0, 1);
-	config.monocle_right_button_close =
-		CLAMP_INT(config.monocle_right_button_close, 0, 1);
 	config.cursor_hide_timeout =
 		CLAMP_INT(config.cursor_hide_timeout, 0, 36000);
 	config.cursor_hide_on_keypress =
@@ -434,14 +366,6 @@ void override_config(void) {
 	config.tabbardata.padding_y =
 		CLAMP_INT(config.tabbardata.padding_y, 0, 100);
 
-	config.jumplabeldata.border_width =
-		CLAMP_INT(config.jumplabeldata.border_width, 0, 100);
-	config.jumplabeldata.corner_radius =
-		CLAMP_INT(config.jumplabeldata.corner_radius, 0, 100);
-	config.jumplabeldata.padding_x =
-		CLAMP_INT(config.jumplabeldata.padding_x, 0, 100);
-	config.jumplabeldata.padding_y =
-		CLAMP_INT(config.jumplabeldata.padding_y, 0, 100);
 
 	update_global_var();
 }

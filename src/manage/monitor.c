@@ -1,29 +1,26 @@
-#include "mango/manage/monitor.h"
-#include "mango/animation/client.h"
-#include "mango/animation/common.h"
-#include "mango/animation/layer.h"
-#include "mango/common/log.h"
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/dispatch/bind.h"
-#include "mango/draw/title-message-bar.h"
-#include "mango/ext-protocol/ext-workspace.h"
-#include "mango/ext-protocol/foreign-toplevel.h"
-#include "mango/ext-protocol/hdr.h"
-#include "mango/ext-protocol/tearing.h"
-#include "mango/ext-protocol/text-input.h"
-#include "mango/ext-protocol/xdg-output.h"
-#include "mango/ipc/ipc.h"
-#include "mango/layout/arrange.h"
-#include "mango/layout/dwindle.h"
-#include "mango/layout/layout.h"
-#include "mango/layout/scroll.h"
-#include "mango/layout/tag_ratio.h"
-#include "mango/manage/client.h"
-#include "mango/manage/layer.h"
-#include "mango/manage/misc.h"
-#include "mango/manage/tab.h"
-#include "mango/workspace_overview/workspace_overview.h"
+#include "melonwc/manage/monitor.h"
+#include "melonwc/animation/client.h"
+#include "melonwc/animation/common.h"
+#include "melonwc/animation/layer.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/dispatch/bind.h"
+#include "melonwc/draw/title-message-bar.h"
+#include "melonwc/ext-protocol/ext-workspace.h"
+#include "melonwc/ext-protocol/foreign-toplevel.h"
+#include "melonwc/ext-protocol/hdr.h"
+#include "melonwc/ext-protocol/tearing.h"
+#include "melonwc/ext-protocol/text-input.h"
+#include "melonwc/ext-protocol/xdg-output.h"
+#include "melonwc/ipc/ipc.h"
+#include "melonwc/layout/arrange.h"
+#include "melonwc/layout/layout.h"
+#include "melonwc/layout/tag_ratio.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/manage/layer.h"
+#include "melonwc/manage/misc.h"
+#include "melonwc/manage/tab.h"
 #include <fcntl.h>
 #include <scenefx/render/fx_renderer/fx_renderer.h>
 #include <scenefx/types/wlr_scene.h>
@@ -46,7 +43,7 @@
 #include <wlr/types/wlr_switch.h>
 
 bool is_special_active(const Monitor *m) {
-	return m && !m->isoverview && (m->tagset[m->seltags] & TAG0_MASK);
+	return m && (m->tagset[m->seltags] & TAG0_MASK);
 }
 
 uint32_t get_mon_curtag(const Monitor *m) {
@@ -121,35 +118,6 @@ Monitor *monitor_from_cycle(int32_t dir) {
 			return m;
 	}
 	return NULL;
-}
-
-bool is_scroller_layout(Monitor *m) {
-	if (m->pertag->ltidxs[get_mon_curtag(m)]->id == SCROLLER)
-		return true;
-
-	if (m->pertag->ltidxs[get_mon_curtag(m)]->id == VERTICAL_SCROLLER)
-		return true;
-
-	return false;
-}
-
-bool is_monocle_layout(Monitor *m) {
-	if (m->pertag->ltidxs[get_mon_curtag(m)]->id == MONOCLE)
-		return true;
-
-	return false;
-}
-
-bool is_centertile_layout(Monitor *m) {
-	if (m->pertag->ltidxs[get_mon_curtag(m)]->id == CENTER_TILE)
-		return true;
-
-	return false;
-}
-
-bool is_overcircle_mode(const Monitor *m) {
-	return m && m->isoverview && m->ov_tab_layout && !m->is_jump_mode &&
-		   !m->ov_normal_mode;
 }
 
 void special_sync_top_layer(bool special_active) {
@@ -234,12 +202,6 @@ void monitor_copy_tag_layout(Monitor *target, const Monitor *source,
 	dst->no_hide[tag] = src->no_hide[tag];
 	dst->no_render_border[tag] = src->no_render_border[tag];
 	dst->open_as_floating[tag] = src->open_as_floating[tag];
-	dst->scroller_default_proportion[tag] =
-		src->scroller_default_proportion[tag];
-	dst->scroller_default_proportion_single[tag] =
-		src->scroller_default_proportion_single[tag];
-	dst->scroller_ignore_proportion_single[tag] =
-		src->scroller_ignore_proportion_single[tag];
 	dst->ltidxs[tag] = src->ltidxs[tag];
 	tag_ratio_state_copy(target, tag, source, tag);
 
@@ -390,7 +352,7 @@ bool blur_layer_on_wallpaper(uint32_t layer) {
 	}
 }
 
-bool mango_scene_output_commit(struct wlr_scene_output *scene_output,
+bool melonwc_scene_output_commit(struct wlr_scene_output *scene_output,
 							   struct wlr_output_state *state) {
 	struct wlr_output *wlr_output = scene_output->output;
 	Monitor *m = wlr_output->data;
@@ -450,7 +412,7 @@ bool mango_scene_output_commit(struct wlr_scene_output *scene_output,
 			wlr_output_state_init(&m->pending);
 		}
 	} else {
-		mango_error(true, WLR_INFO, "Failed to commit output %s",
+		melonwc_error(true, WLR_INFO, "Failed to commit output %s",
 					m->wlr_output->name);
 		return false;
 	}
@@ -458,13 +420,13 @@ bool mango_scene_output_commit(struct wlr_scene_output *scene_output,
 	return committed;
 }
 
-bool mango_output_commit(Monitor *m) {
+bool melonwc_output_commit(Monitor *m) {
 	bool committed = wlr_output_commit_state(m->wlr_output, &m->pending);
 	if (committed) {
 		wlr_output_state_finish(&m->pending);
 		wlr_output_state_init(&m->pending);
 	} else {
-		mango_error(true, WLR_ERROR, "Failed to commit frame");
+		melonwc_error(true, WLR_ERROR, "Failed to commit frame");
 	}
 	return committed;
 }
@@ -501,12 +463,12 @@ void enable_adaptive_sync(Monitor *m, struct wlr_output_state *state) {
 		wlr_output_state_set_adaptive_sync_enabled(state, false);
 		m->is_vrr_enabling = false;
 		m->vrr_enable_failed = true;
-		mango_error(true, WLR_DEBUG,
+		melonwc_error(true, WLR_DEBUG,
 					"failed to enable adaptive sync for output %s",
 					m->wlr_output->name);
 	} else {
 		m->is_vrr_enabling = true;
-		mango_error(true, WLR_INFO, "adaptive sync enabled for output %s",
+		melonwc_error(true, WLR_INFO, "adaptive sync enabled for output %s",
 					m->wlr_output->name);
 	}
 }
@@ -536,14 +498,14 @@ bool monitor_matches_rule(Monitor *m, const ConfigMonitorRule *rule) {
 struct wlr_color_transform *monitor_load_icc_transform(const char *path) {
 	int fd = open(path, O_RDONLY | O_NOCTTY | O_CLOEXEC);
 	if (fd == -1) {
-		mango_error(true, WLR_ERROR, "Failed to open ICC profile %s", path);
+		melonwc_error(true, WLR_ERROR, "Failed to open ICC profile %s", path);
 		return NULL;
 	}
 
 	struct stat info;
 	if (fstat(fd, &info) == -1 || !S_ISREG(info.st_mode) || info.st_size <= 0) {
 		close(fd);
-		mango_error(true, WLR_ERROR, "Invalid ICC profile file %s", path);
+		melonwc_error(true, WLR_ERROR, "Invalid ICC profile file %s", path);
 		return NULL;
 	}
 
@@ -560,7 +522,7 @@ struct wlr_color_transform *monitor_load_icc_transform(const char *path) {
 		if ((r == -1 && errno != EINTR) || r == 0) {
 			free(data);
 			close(fd);
-			mango_error(true, WLR_ERROR, "Failed to read ICC profile %s", path);
+			melonwc_error(true, WLR_ERROR, "Failed to read ICC profile %s", path);
 			return NULL;
 		}
 		if (r > 0)
@@ -572,7 +534,7 @@ struct wlr_color_transform *monitor_load_icc_transform(const char *path) {
 		wlr_color_transform_init_linear_to_icc(data, size);
 	free(data);
 	if (!tr)
-		mango_error(true, WLR_ERROR, "Failed to parse ICC profile %s", path);
+		melonwc_error(true, WLR_ERROR, "Failed to parse ICC profile %s", path);
 	return tr;
 }
 
@@ -614,7 +576,7 @@ bool apply_rule_to_state(Monitor *m, const ConfigMonitorRule *rule,
 	monitor_set_icc(m, rule->icc);
 
 	if (m->hdr_enable && m->icc_transform)
-		mango_error(true, WLR_ERROR,
+		melonwc_error(true, WLR_ERROR,
 					"ICC profile ignored on output %s: HDR is enabled",
 					m->wlr_output->name);
 
@@ -707,13 +669,7 @@ void handle_new_output(struct wl_listener *listener, void *data) {
 	m->special_gappiv = config.special_gappiv;
 	m->special_gappoh = config.special_gappoh;
 	m->special_gappov = config.special_gappov;
-	m->isoverview = 0;
-	m->overview_input_blocked = false;
-	m->workspace_overview_scope = ALL_WORKSPACE;
 	m->sel = NULL;
-	m->is_in_hotarea = 0;
-	m->ov_normal_mode = 0;
-	m->ov_tab_layout = 0;
 	m->m.x = INT32_MAX;
 	m->m.y = INT32_MAX;
 
@@ -845,8 +801,6 @@ void handle_new_output(struct wl_listener *listener, void *data) {
 
 	
 	m->pertag = calloc(1, sizeof(Pertag));
-	for (int i = 0; i < PERTAG_SLOTS; i++)
-		m->pertag->scroller_state[i] = NULL;
 
 	if (server.chvt_backup_tag &&
 		regex_match(server.chvt_backup_monitor_name, m->wlr_output->name)) {
@@ -920,8 +874,6 @@ void handle_output_destroy(struct wl_listener *listener, void *data) {
 	wlr_scene_output_destroy(m->scene_output);
 	m->scene_output = NULL;
 
-	workspace_overview_monitor_destroy(m);
-
 	Client *c, *ctmp;
 	wl_list_for_each_safe(c, ctmp, &server.fadeout_clients, fadeout_link) {
 		if (c->mon != m) {
@@ -978,8 +930,6 @@ void handle_output_destroy(struct wl_listener *listener, void *data) {
 	}
 	m->wlr_output->data = NULL;
 
-	cleanup_monitor_dwindle(m);
-	cleanup_monitor_scroller(m);
 	cleanup_monitor_tab(m);
 	cleanup_monitor_tag_ratio_states(m);
 
@@ -1001,10 +951,6 @@ void monitor_close(Monitor *m) {
 	if (server.gesture_drive_mon == m) {
 		server.gesture_drive_active = false;
 		server.gesture_drive_mon = NULL;
-	}
-
-	if (m->isoverview) {
-		toggle_overview(&(Arg){0});
 	}
 
 	if (!nmons) {
@@ -1073,7 +1019,7 @@ void handle_output_request_state(struct wl_listener *listener, void *data) {
 	}
 
 	if (!wlr_output_commit_state(m->wlr_output, event->state)) {
-		mango_error(false, WLR_ERROR,
+		melonwc_error(false, WLR_ERROR,
 					"Backend requested a new state that could not be applied");
 	}
 }
@@ -1245,11 +1191,6 @@ void handle_output_layout_change(struct wl_listener *listener, void *data) {
 
 	wlr_cursor_move(server.cursor, NULL, 0, 0);
 
-	wl_list_for_each(m, &server.monitors, link) {
-		if (m->wlr_output->enabled)
-			workspace_overview_monitor_changed(m);
-	}
-
 	wlr_output_manager_v1_set_configuration(server.output_manager,
 											output_config);
 
@@ -1344,7 +1285,7 @@ void handle_output_power_manager_set_mode(struct wl_listener *listener,
 		return;
 
 	wlr_output_state_set_enabled(&m->pending, event->mode);
-	mango_output_commit(m);
+	melonwc_output_commit(m);
 	m->only_sleep = !event->mode;
 	handle_output_layout_change(NULL, NULL);
 }
@@ -1439,10 +1380,7 @@ void handle_output_frame(struct wl_listener *listener, void *data) {
 
 	 
 
-	if (workspace_overview_is_active())
-		workspace_overview_prepare_output_frame(m);
-
-	mango_scene_output_commit(m->scene_output, &m->pending);
+	melonwc_scene_output_commit(m->scene_output, &m->pending);
 
 skip:
 	
@@ -1464,7 +1402,7 @@ void check_vrr_enable(Client *c) {
 	if (!c && m && !m->iscleanuping && m->is_vrr_enabling &&
 		!m->vrr_global_enable) {
 		disable_adaptive_sync(m, &m->pending);
-		mango_output_commit(m);
+		melonwc_output_commit(m);
 		return;
 	}
 
@@ -1474,18 +1412,18 @@ void check_vrr_enable(Client *c) {
 	if (VISIBLEON(c, c->mon) && c->vrr_only_fullscreen && c->isfullscreen &&
 		!c->mon->is_vrr_enabling && !c->mon->vrr_enable_failed) {
 		enable_adaptive_sync(c->mon, &m->pending);
-		mango_output_commit(m);
+		melonwc_output_commit(m);
 		return;
 	}
 
 	if (!c->mon->is_vrr_enabling && c->mon->vrr_global_enable &&
 		!c->mon->vrr_enable_failed) {
 		enable_adaptive_sync(c->mon, &m->pending);
-		mango_output_commit(m);
+		melonwc_output_commit(m);
 	} else if (c->mon->is_vrr_enabling && !c->mon->vrr_global_enable &&
 			   (!c->vrr_only_fullscreen || !c->isfullscreen)) {
 		disable_adaptive_sync(c->mon, &m->pending);
-		mango_output_commit(m);
+		melonwc_output_commit(m);
 	}
 }
 
@@ -1525,7 +1463,7 @@ void handle_renderer_lost(struct wl_listener *listener, void *data) {
 	if (server.recreate_renderer_source)
 		return;
 
-	mango_error(true, WLR_DEBUG, "gpu reset");
+	melonwc_error(true, WLR_DEBUG, "gpu reset");
 
 	server.recreate_renderer_source =
 		wl_event_loop_add_idle(server.event_loop, do_renderer_recreate, NULL);
@@ -1536,15 +1474,15 @@ void setgaps(int32_t oh, int32_t ov, int32_t ih, int32_t iv) {
 		return;
 	if (server.selected_monitor->pertag &&
 		is_special_active(server.selected_monitor)) {
-		server.selected_monitor->special_gappoh = MANGO_MAX(oh, 0);
-		server.selected_monitor->special_gappov = MANGO_MAX(ov, 0);
-		server.selected_monitor->special_gappih = MANGO_MAX(ih, 0);
-		server.selected_monitor->special_gappiv = MANGO_MAX(iv, 0);
+		server.selected_monitor->special_gappoh = MELONWC_MAX(oh, 0);
+		server.selected_monitor->special_gappov = MELONWC_MAX(ov, 0);
+		server.selected_monitor->special_gappih = MELONWC_MAX(ih, 0);
+		server.selected_monitor->special_gappiv = MELONWC_MAX(iv, 0);
 	} else {
-		server.selected_monitor->gappoh = MANGO_MAX(oh, 0);
-		server.selected_monitor->gappov = MANGO_MAX(ov, 0);
-		server.selected_monitor->gappih = MANGO_MAX(ih, 0);
-		server.selected_monitor->gappiv = MANGO_MAX(iv, 0);
+		server.selected_monitor->gappoh = MELONWC_MAX(oh, 0);
+		server.selected_monitor->gappov = MELONWC_MAX(ov, 0);
+		server.selected_monitor->gappih = MELONWC_MAX(ih, 0);
+		server.selected_monitor->gappiv = MELONWC_MAX(iv, 0);
 	}
 	arrange(server.selected_monitor, false, false);
 }

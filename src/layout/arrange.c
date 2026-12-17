@@ -1,19 +1,15 @@
-#include "mango/layout/arrange.h"
-#include "mango/animation/tag.h"
-#include "mango/common/server.h"
-#include "mango/dispatch/bind.h"
-#include "mango/input/pointer.h"
-#include "mango/ipc/ipc.h"
-#include "mango/layout/dwindle.h"
-#include "mango/layout/layout.h"
-#include "mango/layout/scroll.h"
-#include "mango/layout/tag_ratio.h"
-#include "mango/layout/vertical.h"
-#include "mango/manage/client.h"
-#include "mango/manage/misc.h"
-#include "mango/manage/monitor.h"
-#include "mango/manage/tab.h"
-#include "mango/workspace_overview/workspace_overview.h"
+#include "melonwc/layout/arrange.h"
+#include "melonwc/animation/tag.h"
+#include "melonwc/common/server.h"
+#include "melonwc/dispatch/bind.h"
+#include "melonwc/input/pointer.h"
+#include "melonwc/ipc/ipc.h"
+#include "melonwc/layout/layout.h"
+#include "melonwc/layout/tag_ratio.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/manage/misc.h"
+#include "melonwc/manage/monitor.h"
+#include "melonwc/manage/tab.h"
 #include <assert.h>
 #include <wlr/types/wlr_cursor.h>
 
@@ -25,8 +21,6 @@ void set_size_per(Monitor *m, Client *c, bool reset_proportion) {
 		return;
 
 	uint32_t tag = get_mon_curtag(m);
-	const Layout *current_layout = m->pertag->ltidxs[tag];
-
 	bool keep_own = !reset_proportion &&
 					(c->master_size_weight > 0.0 || c->stack_size_weight > 0.0);
 
@@ -35,30 +29,17 @@ void set_size_per(Monitor *m, Client *c, bool reset_proportion) {
 		if (fc == c || !VISIBLEON(fc, m) || !ISTILED(fc) ||
 			fc->master_mfact_per <= 0.0)
 			continue;
-		if (current_layout->id == CENTER_TILE &&
-			(fc->isleftstack ^ c->isleftstack))
-			continue;
 		c->master_mfact_per = fc->master_mfact_per;
 		break;
 	}
 
 	if (keep_own) {
-		if (!c->iscustom_scroller_proportion && c->scroller_proportion <= 0.0f)
-			c->scroller_proportion =
-				m->pertag->scroller_default_proportion[tag];
-		if (!c->iscustom_scroller_proportion_single &&
-			c->scroller_proportion_single <= 0.0f)
-			c->scroller_proportion_single =
-				m->pertag->scroller_default_proportion_single[tag];
 		return;
 	}
 
 	 
 	wl_list_for_each(fc, &server.clients, link) {
 		if (VISIBLEON(fc, m) && ISTILED(fc) && fc != c) {
-			if (current_layout->id == CENTER_TILE &&
-				(fc->isleftstack ^ c->isleftstack))
-				continue;
 			c->master_size_weight = fc->master_size_weight;
 			c->stack_size_weight = fc->stack_size_weight;
 			found = true;
@@ -74,14 +55,6 @@ void set_size_per(Monitor *m, Client *c, bool reset_proportion) {
 	c->master_inner_per = c->master_size_weight;
 	c->stack_inner_per = c->stack_size_weight;
 
-	if (!c->iscustom_scroller_proportion) {
-		c->scroller_proportion = m->pertag->scroller_default_proportion[tag];
-	}
-
-	if (!c->iscustom_scroller_proportion_single) {
-		c->scroller_proportion_single =
-			m->pertag->scroller_default_proportion_single[tag];
-	}
 }
 
  
@@ -204,17 +177,6 @@ void resize_tile_master_horizontal(Client *gc, bool isdrag, int32_t offsetx,
 				delta_y = fabsf(delta_y);
 			else
 				delta_y = -fabsf(delta_y);
-		} else if (type == CENTER_TILE && !gc->ismaster && !nextnext) {
-			if (moving_up)
-				delta_y = fabsf(delta_y);
-			else
-				delta_y = -fabsf(delta_y);
-		} else if (type == CENTER_TILE && !gc->ismaster && prevprev &&
-				   prevprev->ismaster) {
-			if (moving_up)
-				delta_y = -fabsf(delta_y);
-			else
-				delta_y = fabsf(delta_y);
 		} else if ((gc->cursor_in_upper_half && moving_up) ||
 				   (!gc->cursor_in_upper_half && moving_down)) {
 			delta_y = fabsf(delta_y) * 2;
@@ -222,14 +184,6 @@ void resize_tile_master_horizontal(Client *gc, bool isdrag, int32_t offsetx,
 			delta_y = -fabsf(delta_y) * 2;
 		}
 
-		if (!gc->ismaster && gc->isleftstack && type == CENTER_TILE)
-			delta_x = delta_x * -1.0f;
-		if (gc->ismaster && type == CENTER_TILE && gc->cursor_in_left_half)
-			delta_x = delta_x * -1.0f;
-		if (gc->ismaster && type == CENTER_TILE)
-			delta_x = delta_x * 2;
-		if (type == RIGHT_TILE)
-			delta_x = delta_x * -1.0f;
 
 		float new_master_mfact_per = gc->old_master_mfact_per + delta_x;
 		float new_master_inner_per = gc->old_master_inner_per + delta_y;
@@ -258,195 +212,6 @@ void resize_tile_master_horizontal(Client *gc, bool isdrag, int32_t offsetx,
 				}
 			} else {
 				 
-				if (type == CENTER_TILE) {
-					 
-
-					float cur_other_sum = 1.0f - gc->stack_inner_per;
-					float new_other_sum = 1.0f - new_stack_inner_per;
-					if (cur_other_sum > 0.001f) {
-						float scale = new_other_sum / cur_other_sum;
-						wl_list_for_each(tc, &server.clients, link) {
-							if (VISIBLEON(tc, gc->mon) && ISTILED(tc) &&
-								!tc->ismaster && tc != gc &&
-								tc->isleftstack == gc->isleftstack)
-								tc->stack_inner_per *= scale;
-						}
-					}
-				} else {
-					 
-
-					float cur_other_sum = 1.0f - gc->stack_inner_per;
-					float new_other_sum = 1.0f - new_stack_inner_per;
-					if (cur_other_sum > 0.001f) {
-						float scale = new_other_sum / cur_other_sum;
-						wl_list_for_each(tc, &server.clients, link) {
-							if (VISIBLEON(tc, gc->mon) && ISTILED(tc) &&
-								!tc->ismaster && tc != gc)
-								tc->stack_inner_per *= scale;
-						}
-					}
-				}
-			}
-		} else {
-			 
-			wl_list_for_each(tc, &server.clients, link) {
-				if (!VISIBLEON(tc, gc->mon) || !ISTILED(tc))
-					continue;
-				if (tc != gc) {
-					if (!tc->ismaster && new_stack_inner_per != 1.0f &&
-						gc->old_stack_inner_per != 1.0f &&
-						(type != CENTER_TILE ||
-						 !(gc->isleftstack ^ tc->isleftstack)))
-						tc->stack_inner_per = (1 - new_stack_inner_per) /
-											  (1 - gc->old_stack_inner_per) *
-											  tc->stack_inner_per;
-					if (tc->ismaster && new_master_inner_per != 1.0f &&
-						gc->old_master_inner_per != 1.0f)
-						tc->master_inner_per =
-							(1.0f - new_master_inner_per) /
-							(1.0f - gc->old_master_inner_per) *
-							tc->master_inner_per;
-				}
-			}
-		}
-
-		 
-		gc->master_inner_per = new_master_inner_per;
-		gc->stack_inner_per = new_stack_inner_per;
-
-		tag_ratio_state_set_master_mfact(gc->mon, get_mon_curtag(gc->mon),
-										 new_master_mfact_per);
-
-		persist_tile_size_weights(gc->mon);
-
-		arrange(gc->mon, false, false);
-	}
-}
-
-void resize_tile_master_vertical(Client *gc, bool isdrag, int32_t offsetx,
-								 int32_t offsety, int32_t type) {
-	Client *tc = NULL;
-	float delta_x, delta_y;
-	Client *next = NULL;
-	Client *prev = NULL;
-	struct wl_list *node;
-
-	 
-	for (node = gc->link.next; node != &server.clients; node = node->next) {
-		tc = wl_container_of(node, tc, link);
-		if (VISIBLEON(tc, gc->mon) && ISTILED(tc)) {
-			next = tc;
-			break;
-		}
-	}
-
-	 
-	for (node = gc->link.prev; node != &server.clients; node = node->prev) {
-		tc = wl_container_of(node, tc, link);
-		if (VISIBLEON(tc, gc->mon) && ISTILED(tc)) {
-			prev = tc;
-			break;
-		}
-	}
-
-	if (!server.start_drag_window && isdrag) {
-		server.drag_begin_cursor_x = server.cursor->x;
-		server.drag_begin_cursor_y = server.cursor->y;
-		server.start_drag_window = true;
-		gc->old_master_mfact_per = gc->master_mfact_per;
-		gc->old_master_inner_per = gc->master_inner_per;
-		gc->old_stack_inner_per = gc->stack_inner_per;
-		gc->cursor_in_upper_half =
-			server.cursor->y < gc->geom.y + gc->geom.height / 2;
-		gc->cursor_in_left_half =
-			server.cursor->x < gc->geom.x + gc->geom.width / 2;
-		gc->drag_begin_geom = gc->geom;
-	} else {
-		if (isdrag) {
-			offsetx = server.cursor->x - server.drag_begin_cursor_x;
-			offsety = server.cursor->y - server.drag_begin_cursor_y;
-		} else {
-			gc->old_master_mfact_per = gc->master_mfact_per;
-			gc->old_master_inner_per = gc->master_inner_per;
-			gc->old_stack_inner_per = gc->stack_inner_per;
-			gc->drag_begin_geom = gc->geom;
-			gc->cursor_in_upper_half = true;
-			gc->cursor_in_left_half = false;
-		}
-
-		if (gc->ismaster) {
-			delta_x = (float)(offsetx) * (gc->old_master_inner_per) /
-					  gc->drag_begin_geom.width;
-			delta_y = (float)(offsety) * (gc->old_master_mfact_per) /
-					  gc->drag_begin_geom.height;
-		} else {
-			delta_x = (float)(offsetx) * (gc->old_stack_inner_per) /
-					  gc->drag_begin_geom.width;
-			delta_y = (float)(offsety) * (1 - gc->old_master_mfact_per) /
-					  gc->drag_begin_geom.height;
-		}
-
-		bool moving_left, moving_right;
-		if (!isdrag) {
-			moving_left = offsetx < 0;
-			moving_right = offsetx > 0;
-		} else {
-			moving_left = server.cursor->x < server.drag_begin_cursor_x;
-			moving_right = server.cursor->x > server.drag_begin_cursor_x;
-		}
-
-		if (gc->ismaster && !prev) {
-			if (moving_left)
-				delta_x = -fabsf(delta_x);
-			else
-				delta_x = fabsf(delta_x);
-		} else if (gc->ismaster && next && !next->ismaster) {
-			if (moving_left)
-				delta_x = fabsf(delta_x);
-			else
-				delta_x = -fabsf(delta_x);
-		} else if (!gc->ismaster && prev && prev->ismaster) {
-			if (moving_left)
-				delta_x = -fabsf(delta_x);
-			else
-				delta_x = fabsf(delta_x);
-		} else if (!gc->ismaster && !next) {
-			if (moving_left)
-				delta_x = fabsf(delta_x);
-			else
-				delta_x = -fabsf(delta_x);
-		} else if ((gc->cursor_in_left_half && moving_left) ||
-				   (!gc->cursor_in_left_half && moving_right)) {
-			delta_x = fabsf(delta_x) * 2;
-		} else {
-			delta_x = -fabsf(delta_x) * 2;
-		}
-
-		float new_master_mfact_per = gc->old_master_mfact_per + delta_y;
-		float new_master_inner_per = gc->old_master_inner_per + delta_x;
-		float new_stack_inner_per = gc->old_stack_inner_per + delta_x;
-
-		new_master_mfact_per = fmaxf(0.1f, fminf(0.9f, new_master_mfact_per));
-		new_master_inner_per = fmaxf(0.1f, fminf(0.9f, new_master_inner_per));
-		new_stack_inner_per = fmaxf(0.1f, fminf(0.9f, new_stack_inner_per));
-
-		
-		
-		
-
-		if (isdrag) {
-			if (gc->ismaster) {
-				float cur_other_sum = 1.0f - gc->master_inner_per;
-				float new_other_sum = 1.0f - new_master_inner_per;
-				if (cur_other_sum > 0.001f) {
-					float scale = new_other_sum / cur_other_sum;
-					wl_list_for_each(tc, &server.clients, link) {
-						if (VISIBLEON(tc, gc->mon) && ISTILED(tc) &&
-							tc->ismaster && tc != gc)
-							tc->master_inner_per *= scale;
-					}
-				}
-			} else {
 				 
 
 				float cur_other_sum = 1.0f - gc->stack_inner_per;
@@ -457,7 +222,7 @@ void resize_tile_master_vertical(Client *gc, bool isdrag, int32_t offsetx,
 						if (VISIBLEON(tc, gc->mon) && ISTILED(tc) &&
 							!tc->ismaster && tc != gc)
 							tc->stack_inner_per *= scale;
-					}
+						}
 				}
 			}
 		} else {
@@ -481,6 +246,7 @@ void resize_tile_master_vertical(Client *gc, bool isdrag, int32_t offsetx,
 			}
 		}
 
+		 
 		gc->master_inner_per = new_master_inner_per;
 		gc->stack_inner_per = new_stack_inner_per;
 
@@ -493,553 +259,21 @@ void resize_tile_master_vertical(Client *gc, bool isdrag, int32_t offsetx,
 	}
 }
 
-void resize_tile_dwindle(Client *gc, bool isdrag, int32_t offsetx,
-						 int32_t offsety, bool isvertical) {
 
-	if (!isdrag) {
-		dwindle_resize_client_step(gc->mon, gc, offsetx, offsety);
-		return;
-	}
 
-	dwindle_resize_client(gc->mon, gc);
-}
 
-void resize_tile_grid_fair(Client *gc, bool isdrag, int32_t offsetx,
-						   int32_t offsety) {
-	if (!gc || gc->isfullscreen || gc->ismaximizescreen)
-		return;
-	Monitor *m = gc->mon;
-	if (m->isoverview)
-		return;
-
-	if (m->visible_tiling_clients <= 1)
-		return;
-
-	
-	const Layout *current_layout = m->pertag->ltidxs[get_mon_curtag(m)];
-
-	if (!server.start_drag_window && isdrag) {
-		server.drag_begin_cursor_x = server.cursor->x;
-		server.drag_begin_cursor_y = server.cursor->y;
-		server.start_drag_window = true;
-
-		Client *c;
-		wl_list_for_each(c, &server.clients, link) {
-			c->old_grid_col_per =
-				(c->grid_col_per > 0.0f) ? c->grid_col_per : 1.0f;
-			c->old_grid_row_per =
-				(c->grid_row_per > 0.0f) ? c->grid_row_per : 1.0f;
-		}
-
-		gc->old_grid_col_per = gc->grid_col_per;
-		gc->old_grid_row_per = gc->grid_row_per;
-
-		gc->cursor_in_left_half =
-			server.cursor->x < gc->geom.x + gc->geom.width / 2;
-		gc->cursor_in_upper_half =
-			server.cursor->y < gc->geom.y + gc->geom.height / 2;
-		gc->drag_begin_geom = gc->geom;
-	} else {
-		if (isdrag) {
-			offsetx = server.cursor->x - server.drag_begin_cursor_x;
-			offsety = server.cursor->y - server.drag_begin_cursor_y;
-		} else {
-			gc->drag_begin_geom = gc->geom;
-			Client *c;
-			wl_list_for_each(c, &server.clients, link) {
-				c->old_grid_col_per =
-					(c->grid_col_per > 0.0f) ? c->grid_col_per : 1.0f;
-				c->old_grid_row_per =
-					(c->grid_row_per > 0.0f) ? c->grid_row_per : 1.0f;
-			}
-			gc->cursor_in_upper_half = false;
-			gc->cursor_in_left_half = false;
-		}
-
-		
-		float delta_x =
-			(float)offsetx * gc->old_grid_col_per / gc->drag_begin_geom.width;
-		float delta_y =
-			(float)offsety * gc->old_grid_row_per / gc->drag_begin_geom.height;
-
-		int adj_c_idx = gc->grid_col_idx;
-		int adj_r_idx = gc->grid_row_idx;
-		float sign_x = 1.0f, sign_y = 1.0f;
-
-		if (isdrag) {
-			if (gc->cursor_in_left_half) {
-				adj_c_idx -= 1;
-				sign_x = -1.0f;
-			} else {
-				adj_c_idx += 1;
-				sign_x = 1.0f;
-			}
-
-			if (gc->cursor_in_upper_half) {
-				adj_r_idx -= 1;
-				sign_y = -1.0f;
-			} else {
-				adj_r_idx += 1;
-				sign_y = 1.0f;
-			}
-		}
-		
-		int max_col = -1, max_row = -1, min_col = INT32_MAX,
-			min_row = INT32_MAX;
-		Client *tmp;
-		wl_list_for_each(tmp, &server.clients, link) {
-			if (tmp->mon != m || !VISIBLEON(tmp, m) || !ISTILED(tmp))
-				continue;
-			if (tmp->grid_col_idx > max_col)
-				max_col = tmp->grid_col_idx;
-			if (tmp->grid_row_idx > max_row)
-				max_row = tmp->grid_row_idx;
-			if (tmp->grid_col_idx < min_col)
-				min_col = tmp->grid_col_idx;
-			if (tmp->grid_row_idx < min_row)
-				min_row = tmp->grid_row_idx;
-		}
-
-		adj_c_idx = gc->grid_col_idx + 1;
-		adj_r_idx = gc->grid_row_idx + 1;
-		sign_x = 1.0f;
-		sign_y = 1.0f;
-
-		if (gc->grid_col_idx == max_col) {
-			adj_c_idx = gc->grid_col_idx - 1;
-			sign_x = -1.0f;
-		}
-		if (gc->grid_row_idx == max_row) {
-			adj_r_idx = gc->grid_row_idx - 1;
-			sign_y = -1.0f;
-		}
-		if (gc->grid_col_idx == min_col) {
-			adj_c_idx = gc->grid_col_idx + 1;
-			sign_x = 1.0f;
-		}
-		if (gc->grid_row_idx == min_row) {
-			adj_r_idx = gc->grid_row_idx + 1;
-			sign_y = 1.0f;
-		}
-
-		float dx = delta_x * sign_x;
-		float dy = delta_y * sign_y;
-
-		float my_old_col = gc->old_grid_col_per;
-		float my_old_row = gc->old_grid_row_per;
-		float adj_old_col = -1.0f, adj_old_row = -1.0f;
-
-		Client *c;
-		wl_list_for_each(c, &server.clients, link) {
-			if (c->mon != m || !VISIBLEON(c, m) || !ISTILED(c))
-				continue;
-			if (c->grid_col_idx == adj_c_idx && adj_old_col < 0)
-				adj_old_col = c->old_grid_col_per;
-			if (c->grid_row_idx == adj_r_idx && adj_old_row < 0)
-				adj_old_row = c->old_grid_row_per;
-		}
-
-		
-		if (adj_old_col > 0.0f) {
-			float dx_clamped = dx;
-			if (my_old_col + dx_clamped < 0.1f)
-				dx_clamped = 0.1f - my_old_col;
-			if (adj_old_col - dx_clamped < 0.1f)
-				dx_clamped = adj_old_col - 0.1f;
-
-			float new_my_col = my_old_col + dx_clamped;
-			float new_adj_col = adj_old_col - dx_clamped;
-
-			
-			
-			if (current_layout && current_layout->id == VERTICAL_FAIR) {
-				int32_t n_tiling = m->visible_tiling_clients;
-				int32_t l_rows;
-				for (l_rows = 0; l_rows <= n_tiling; l_rows++) {
-					if (l_rows * l_rows >= n_tiling)
-						break;
-				}
-				int32_t base_cols = n_tiling / l_rows;
-				
-				
-				if ((gc->grid_col_idx == base_cols - 1 &&
-					 adj_c_idx == base_cols) ||
-					(gc->grid_col_idx == base_cols &&
-					 adj_c_idx == base_cols - 1)) {
-
-					float p_col =
-						(gc->grid_col_idx == base_cols - 1)
-							? (my_old_col + dx) / (my_old_col + adj_old_col)
-							: (adj_old_col - dx) / (my_old_col + adj_old_col);
-					if (p_col < 0.01f)
-						p_col = 0.01f;
-					if (p_col > 0.99f)
-						p_col = 0.99f;
-
-					
-					float new_r_var_per = p_col / (1.0f - p_col);
-					if (new_r_var_per < 0.1f)
-						new_r_var_per = 0.1f;
-					if (new_r_var_per > 10.0f)
-						new_r_var_per = 10.0f;
-
-					if (gc->grid_col_idx == base_cols - 1) {
-						new_my_col = new_r_var_per;
-						new_adj_col = 1.0f;
-					} else {
-						new_my_col = 1.0f;
-						new_adj_col = new_r_var_per;
-					}
-				}
-			}
-
-			wl_list_for_each(c, &server.clients, link) {
-				if (c->mon != m || !VISIBLEON(c, m) || !ISTILED(c))
-					continue;
-				if (c->grid_col_idx == gc->grid_col_idx)
-					c->grid_col_per = new_my_col;
-				if (c->grid_col_idx == adj_c_idx)
-					c->grid_col_per = new_adj_col;
-			}
-
-			wl_list_for_each(c, &server.clients, link) {
-				if (c->mon != m || !VISIBLEON(c, m) || !ISTILED(c))
-					continue;
-				if (c->grid_row_idx == 0) {
-					if (c->grid_col_idx == gc->grid_col_idx)
-						c->grid_col_per = new_my_col;
-					else if (c->grid_col_idx == adj_c_idx)
-						c->grid_col_per = new_adj_col;
-				}
-			}
-		}
-
-		
-		if (adj_old_row > 0.0f) {
-			float dy_clamped = dy;
-			if (my_old_row + dy_clamped < 0.1f)
-				dy_clamped = 0.1f - my_old_row;
-			if (adj_old_row - dy_clamped < 0.1f)
-				dy_clamped = adj_old_row - 0.1f;
-
-			float new_my_row = my_old_row + dy_clamped;
-			float new_adj_row = adj_old_row - dy_clamped;
-
-			
-			
-			if (current_layout && current_layout->id == FAIR) {
-				int32_t n_tiling = m->visible_tiling_clients;
-				int32_t l_cols;
-				for (l_cols = 0; l_cols <= n_tiling; l_cols++) {
-					if (l_cols * l_cols >= n_tiling)
-						break;
-				}
-				int32_t base_rows = n_tiling / l_cols;
-				
-				
-				if ((gc->grid_row_idx == base_rows - 1 &&
-					 adj_r_idx == base_rows) ||
-					(gc->grid_row_idx == base_rows &&
-					 adj_r_idx == base_rows - 1)) {
-
-					float p_row =
-						(gc->grid_row_idx == base_rows - 1)
-							? (my_old_row + dy) / (my_old_row + adj_old_row)
-							: (adj_old_row - dy) / (my_old_row + adj_old_row);
-					if (p_row < 0.01f)
-						p_row = 0.01f;
-					if (p_row > 0.99f)
-						p_row = 0.99f;
-
-					
-					float new_r_var_per = p_row / (1.0f - p_row);
-					if (new_r_var_per < 0.1f)
-						new_r_var_per = 0.1f;
-					if (new_r_var_per > 10.0f)
-						new_r_var_per = 10.0f;
-
-					if (gc->grid_row_idx == base_rows - 1) {
-						new_my_row = new_r_var_per;
-						new_adj_row = 1.0f;
-					} else {
-						new_my_row = 1.0f;
-						new_adj_row = new_r_var_per;
-					}
-				}
-			}
-
-			wl_list_for_each(c, &server.clients, link) {
-				if (c->mon != m || !VISIBLEON(c, m) || !ISTILED(c))
-					continue;
-				if (c->grid_row_idx == gc->grid_row_idx)
-					c->grid_row_per = new_my_row;
-				if (c->grid_row_idx == adj_r_idx)
-					c->grid_row_per = new_adj_row;
-			}
-
-			wl_list_for_each(c, &server.clients, link) {
-				if (c->mon != m || !VISIBLEON(c, m) || !ISTILED(c))
-					continue;
-				if (c->grid_col_idx == 0) {
-					if (c->grid_row_idx == gc->grid_row_idx)
-						c->grid_row_per = new_my_row;
-					else if (c->grid_row_idx == adj_r_idx)
-						c->grid_row_per = new_adj_row;
-				}
-			}
-		}
-
-		arrange(m, false, false);
-	}
-}
-
-void resize_tile_scroller(Client *gc, bool isdrag, int32_t offsetx,
-						  int32_t offsety, bool isvertical) {
-
-	if (!gc || gc->isfullscreen || gc->ismaximizescreen || !gc->mon)
-		return;
-	if (gc->mon->isoverview)
-		return;
-
-	Monitor *m = gc->mon;
-	uint32_t tag = get_client_tag_idx(gc);
-	struct TagScrollerState *st = m->pertag->scroller_state[tag];
-	if (!st)
-		return;
-
-	struct ScrollerStackNode *curnode = find_scroller_node(st, gc);
-	if (!curnode)
-		return;
-
-	struct ScrollerStackNode *headnode = curnode;
-	while (headnode->prev_in_stack)
-		headnode = headnode->prev_in_stack;
-
-	Client *stack_head_client = headnode->client;
-
-	float delta_x, delta_y;
-	float new_scroller_proportion;
-	float new_stack_proportion;
-
-	if (!server.start_drag_window && isdrag) {
-		server.drag_begin_cursor_x = server.cursor->x;
-		server.drag_begin_cursor_y = server.cursor->y;
-		server.start_drag_window = true;
-
-		headnode->client->old_scroller_pproportion =
-			headnode->scroller_proportion;
-		gc->scroller_old_stack_proportion = curnode->scroller_stack_proportion;
-
-		gc->cursor_in_left_half =
-			server.cursor->x < gc->geom.x + gc->geom.width / 2;
-		gc->cursor_in_upper_half =
-			server.cursor->y < gc->geom.y + gc->geom.height / 2;
-		gc->drag_begin_geom = gc->geom;
-	} else {
-		if (isdrag) {
-			offsetx = server.cursor->x - server.drag_begin_cursor_x;
-			offsety = server.cursor->y - server.drag_begin_cursor_y;
-		} else {
-			gc->old_master_mfact_per = gc->master_mfact_per;
-			gc->old_master_inner_per = gc->master_inner_per;
-			gc->old_stack_inner_per = gc->stack_inner_per;
-			gc->drag_begin_geom = gc->geom;
-			stack_head_client->old_scroller_pproportion =
-				headnode->scroller_proportion;
-			gc->scroller_old_stack_proportion =
-				curnode->scroller_stack_proportion;
-			gc->cursor_in_upper_half = false;
-			gc->cursor_in_left_half = false;
-		}
-
-		if (isvertical) {
-			delta_y = (float)(offsety) *
-					  (headnode->client->old_scroller_pproportion) /
-					  gc->drag_begin_geom.height;
-			delta_x = (float)(offsetx) * (gc->scroller_old_stack_proportion) /
-					  gc->drag_begin_geom.width;
-		} else {
-			delta_x = (float)(offsetx) *
-					  (headnode->client->old_scroller_pproportion) /
-					  gc->drag_begin_geom.width;
-			delta_y = (float)(offsety) * (gc->scroller_old_stack_proportion) /
-					  gc->drag_begin_geom.height;
-		}
-
-		bool moving_up, moving_down, moving_left, moving_right;
-		if (!isdrag) {
-			moving_up = offsety < 0;
-			moving_down = offsety > 0;
-			moving_left = offsetx < 0;
-			moving_right = offsetx > 0;
-		} else {
-			moving_up = server.cursor->y < server.drag_begin_cursor_y;
-			moving_down = server.cursor->y > server.drag_begin_cursor_y;
-			moving_left = server.cursor->x < server.drag_begin_cursor_x;
-			moving_right = server.cursor->x > server.drag_begin_cursor_x;
-		}
-
-		if ((gc->cursor_in_upper_half && moving_up) ||
-			(!gc->cursor_in_upper_half && moving_down)) {
-			delta_y = fabsf(delta_y);
-		} else {
-			delta_y = -fabsf(delta_y);
-		}
-
-		if ((gc->cursor_in_left_half && moving_left) ||
-			(!gc->cursor_in_left_half && moving_right)) {
-			delta_x = fabsf(delta_x);
-		} else {
-			delta_x = -fabsf(delta_x);
-		}
-
-		if (isvertical) {
-			if (!curnode->next_in_stack && curnode->prev_in_stack && !isdrag) {
-				delta_x = delta_x * -1.0f;
-			}
-			if (!curnode->next_in_stack && curnode->prev_in_stack && isdrag) {
-				if (moving_right)
-					delta_x = -fabsf(delta_x);
-				else
-					delta_x = fabsf(delta_x);
-			}
-			if (!curnode->prev_in_stack && curnode->next_in_stack && isdrag) {
-				if (moving_left)
-					delta_x = -fabsf(delta_x);
-				else
-					delta_x = fabsf(delta_x);
-			}
-			if (isdrag) {
-				if (moving_up)
-					delta_y = -fabsf(delta_y);
-				else
-					delta_y = fabsf(delta_y);
-			}
-		} else {
-			if (!curnode->next_in_stack && curnode->prev_in_stack && !isdrag) {
-				delta_y = delta_y * -1.0f;
-			}
-			if (!curnode->next_in_stack && curnode->prev_in_stack && isdrag) {
-				if (moving_down)
-					delta_y = -fabsf(delta_y);
-				else
-					delta_y = fabsf(delta_y);
-			}
-			if (!curnode->prev_in_stack && curnode->next_in_stack && isdrag) {
-				if (moving_up)
-					delta_y = -fabsf(delta_y);
-				else
-					delta_y = fabsf(delta_y);
-			}
-			if (isdrag) {
-				if (moving_left)
-					delta_x = -fabsf(delta_x);
-				else
-					delta_x = fabsf(delta_x);
-			}
-		}
-
-		if (isvertical) {
-			new_scroller_proportion =
-				headnode->client->old_scroller_pproportion + delta_y;
-			new_stack_proportion = gc->scroller_old_stack_proportion + delta_x;
-		} else {
-			new_scroller_proportion =
-				headnode->client->old_scroller_pproportion + delta_x;
-			new_stack_proportion = gc->scroller_old_stack_proportion + delta_y;
-		}
-
-		new_scroller_proportion =
-			fmaxf(0.1f, fminf(1.0f, new_scroller_proportion));
-		new_stack_proportion = fmaxf(0.1f, fminf(0.9f, new_stack_proportion));
-
-		
-		
-		if (isdrag) {
-			float current_other_sum = 1.0f - curnode->scroller_stack_proportion;
-			float new_other_sum = 1.0f - new_stack_proportion;
-			if (current_other_sum > 0.001f) {
-				float scale = new_other_sum / current_other_sum;
-				for (struct ScrollerStackNode *tc = headnode; tc;
-					 tc = tc->next_in_stack) {
-					if (tc != curnode) {
-						tc->scroller_stack_proportion *= scale;
-					}
-				}
-			}
-		} else {
-			
-			if (gc->scroller_old_stack_proportion != 1.0f) {
-				for (struct ScrollerStackNode *tc = headnode; tc;
-					 tc = tc->next_in_stack) {
-					if (tc != curnode) {
-						tc->scroller_stack_proportion =
-							(1.0f - new_stack_proportion) /
-							(1.0f - gc->scroller_old_stack_proportion) *
-							tc->scroller_stack_proportion;
-					}
-				}
-			}
-		}
-
-		curnode->scroller_stack_proportion = new_stack_proportion;
-
-		if (m->visible_scroll_tiling_clients > 1 ||
-			config.scroller_ignore_proportion_single) {
-			headnode->scroller_proportion = new_scroller_proportion;
-		}
-
-		for (struct ScrollerStackNode *stnode = headnode; stnode;
-			 stnode = stnode->next_in_stack) {
-			stnode->scroller_stack_weight = stnode->scroller_stack_proportion;
-		}
-
-		 
-		sync_scroller_state_to_clients(m, tag);
-
-		arrange(m, false, false);
-	}
-}
 
 void resize_tile_client(Client *gc, bool isdrag, int32_t offsetx,
 						int32_t offsety) {
-
 	if (!gc || gc->isfullscreen || gc->ismaximizescreen || !gc->mon)
 		return;
 
-	if (gc->mon->isoverview)
-		return;
-
-	 
 	if (gc->mon->last_resize_frame == gc->mon->frame_serial)
 		return;
 	gc->mon->last_resize_frame = gc->mon->frame_serial;
 	gc->mon->resize_ignore_skip_frame = true;
 
-	const Layout *current_layout =
-		gc->mon->pertag->ltidxs[get_client_tag_idx(gc)];
-	if (current_layout->id == TILE || current_layout->id == DECK ||
-		current_layout->id == CENTER_TILE || current_layout->id == RIGHT_TILE
-
-	) {
-		resize_tile_master_horizontal(gc, isdrag, offsetx, offsety,
-									  current_layout->id);
-	} else if (current_layout->id == VERTICAL_TILE ||
-			   current_layout->id == VERTICAL_DECK) {
-		resize_tile_master_vertical(gc, isdrag, offsetx, offsety,
-									current_layout->id);
-	} else if (current_layout->id == SCROLLER) {
-		resize_tile_scroller(gc, isdrag, offsetx, offsety, false);
-	} else if (current_layout->id == VERTICAL_SCROLLER) {
-		resize_tile_scroller(gc, isdrag, offsetx, offsety, true);
-	} else if (current_layout->id == DWINDLE) {
-		resize_tile_dwindle(gc, isdrag, offsetx, offsety, true);
-	} else if (current_layout->id == GRID ||
-			   current_layout->id == VERTICAL_GRID ||
-			   current_layout->id == FAIR ||
-			   current_layout->id == VERTICAL_FAIR) {
-		resize_tile_grid_fair(gc, isdrag, offsetx, offsety);
-	}
+	resize_tile_master_horizontal(gc, isdrag, offsetx, offsety, TILE);
 }
 
  
@@ -1068,13 +302,8 @@ void reset_size_per_mon(Monitor *m, double total_left_stack_weight,
 	int32_t i = 0;
 	uint32_t tag = get_mon_curtag(m);
 	uint32_t nmasters = m->pertag->nmasters[tag];
-	bool centered = m->pertag->ltidxs[tag]->id == CENTER_TILE;
 
 	wl_list_for_each(c, &server.clients, link) {
-		if (m->is_ws_overview && c->wsov_hidden &&
-			!workspace_overview_is_capturing_layout_on(m) &&
-			!workspace_overview_is_closing_on(m))
-			continue;
 		if (!VISIBLEON(c, m) || !ISFAKETILED(c))
 			continue;
 
@@ -1082,12 +311,10 @@ void reset_size_per_mon(Monitor *m, double total_left_stack_weight,
 			c->ismaster = true;
 			c->master_inner_per = c->master_size_weight / total_master_weight;
 
-			double stack_side =
-				centered ? total_left_stack_weight + total_right_stack_weight
-						 : total_stack_weight;
 			c->stack_inner_per =
-				stack_side > 0.0
-					? c->stack_size_weight / (stack_side + c->stack_size_weight)
+				total_stack_weight > 0.0
+					? c->stack_size_weight /
+						  (total_stack_weight + c->stack_size_weight)
 					: 1.0f;
 		} else {
 			c->ismaster = false;
@@ -1097,17 +324,10 @@ void reset_size_per_mon(Monitor *m, double total_left_stack_weight,
 						  (total_master_weight + c->master_size_weight)
 					: (master_num > 0 ? 1.0f / master_num : 1.0f);
 
-			if (centered) {
-				double side = c->isleftstack ? total_left_stack_weight
-											 : total_right_stack_weight;
-				c->stack_inner_per =
-					side > 0.0 ? c->stack_size_weight / side : 1.0f;
-			} else {
-				c->stack_inner_per =
-					total_stack_weight > 0.0
-						? c->stack_size_weight / total_stack_weight
-						: (stack_num > 0 ? 1.0f / stack_num : 1.0f);
-			}
+			c->stack_inner_per =
+				total_stack_weight > 0.0
+					? c->stack_size_weight / total_stack_weight
+					: (stack_num > 0 ? 1.0f / stack_num : 1.0f);
 		}
 		i++;
 
@@ -1115,12 +335,6 @@ void reset_size_per_mon(Monitor *m, double total_left_stack_weight,
 	}
 }
 
-static bool wsov_hidden_from_arrange(Monitor *m, Client *c) {
-	if (workspace_overview_is_capturing_layout_on(m))
-		return false;
-	return m->is_ws_overview && c->wsov_hidden &&
-		   !workspace_overview_is_closing_on(m);
-}
 
 void pre_calculate_before_arrange(Monitor *m, bool want_animation,
 								  bool from_view, bool only_calculate) {
@@ -1137,7 +351,6 @@ void pre_calculate_before_arrange(Monitor *m, bool want_animation,
 
 	m->visible_clients = 0;
 	m->visible_tiling_clients = 0;
-	m->visible_scroll_tiling_clients = 0;
 	m->visible_fake_tiling_clients = 0;
 	m->hide_clients = 0;
 
@@ -1146,14 +359,7 @@ void pre_calculate_before_arrange(Monitor *m, bool want_animation,
 	if (layout_uses_tag_ratios(cur_layout))
 		tag_ratio_state_begin(m, tag, from_view);
 
-	struct TagScrollerState *st = m->pertag->scroller_state[tag];
-	if (cur_layout->id == SCROLLER || cur_layout->id == VERTICAL_SCROLLER) {
-		update_scroller_state(m);
-	}
-
 	wl_list_for_each(c, &server.clients, link) {
-		if (wsov_hidden_from_arrange(m, c))
-			continue;
 		if (c->group_bar && c->group_bar->scene->node.enabled) {
 			client_check_tab_node_visible(c);
 		}
@@ -1178,13 +384,6 @@ void pre_calculate_before_arrange(Monitor *m, bool want_animation,
 				m->visible_tiling_clients++;
 
 				 
-				if (st) {
-					struct ScrollerStackNode *n = find_scroller_node(st, c);
-					if (n && !n->prev_in_stack)  
-						m->visible_scroll_tiling_clients++;
-				} else if (ISSCROLLTILED(c)) {
-					m->visible_scroll_tiling_clients++;
-				}
 			}
 
 			if (ISFAKETILED(c)) {
@@ -1197,8 +396,6 @@ void pre_calculate_before_arrange(Monitor *m, bool want_animation,
 
 	wl_list_for_each(c, &server.clients, link) {
 		if (c->iskilling)
-			continue;
-		if (wsov_hidden_from_arrange(m, c))
 			continue;
 
 		if (c->mon == m) {
@@ -1278,8 +475,6 @@ void tag_gather_reset_slot(Monitor *m, uint32_t tag) {
 	m->pertag->no_hide[tag] = 0;
 	m->pertag->no_render_border[tag] = 0;
 	m->pertag->open_as_floating[tag] = 0;
-	m->pertag->dwindle_root[tag] = NULL;
-	m->pertag->scroller_state[tag] = NULL;
 	m->pertag->tab_state[tag] = NULL;
 	tag_ratio_state_reset(m, tag);
 
@@ -1300,16 +495,8 @@ void tag_gather_move_pertag(Monitor *m, uint32_t dst, uint32_t src) {
 	m->pertag->no_hide[dst] = m->pertag->no_hide[src];
 	m->pertag->no_render_border[dst] = m->pertag->no_render_border[src];
 	m->pertag->open_as_floating[dst] = m->pertag->open_as_floating[src];
-	m->pertag->scroller_default_proportion[dst] =
-		m->pertag->scroller_default_proportion[src];
-	m->pertag->scroller_default_proportion_single[dst] =
-		m->pertag->scroller_default_proportion_single[src];
-	m->pertag->scroller_ignore_proportion_single[dst] =
-		m->pertag->scroller_ignore_proportion_single[src];
-	m->pertag->dwindle_root[dst] = m->pertag->dwindle_root[src];
 	m->pertag->config_ltidxs[dst] = m->pertag->config_ltidxs[src];
 	m->pertag->ltidxs[dst] = m->pertag->ltidxs[src];
-	m->pertag->scroller_state[dst] = m->pertag->scroller_state[src];
 	m->pertag->tab_state[dst] = m->pertag->tab_state[src];
 	tag_ratio_state_move(m, dst, src);
 	tag_gather_reset_slot(m, src);
@@ -1358,8 +545,6 @@ void tag_gather_apply(Monitor *m) {
 	
 	m->tagset[m->seltags] = tag_remap_mask(m->tagset[m->seltags], map);
 	m->tagset[m->seltags ^ 1] = tag_remap_mask(m->tagset[m->seltags ^ 1], map);
-	m->ovbk_current_tagset = tag_remap_mask(m->ovbk_current_tagset, map);
-	m->ovbk_prev_tagset = tag_remap_mask(m->ovbk_prev_tagset, map);
 
 	
 	if (m->pertag->curtag <= (uint32_t)config.tag_num && map[m->pertag->curtag])
@@ -1381,30 +566,11 @@ void tag_gather_apply(Monitor *m) {
 		tag_gather_reset_slot(m, i);
 }
 
-Layout overviewlayout = {"󰃇", overview, "overview"};
-
 Layout layouts[] = {
-	
-	 
-	{"T", tile, "tile", TILE},						 
-	{"S", scroller, "scroller", SCROLLER},			 
-	{"G", grid, "grid", GRID},						 
-	{"M", monocle, "monocle", MONOCLE},				 
-	{"K", deck, "deck", DECK},						 
-	{"CT", center_tile, "center_tile", CENTER_TILE}, 
-	{"RT", right_tile, "right_tile", RIGHT_TILE},	 
-	{"VS", vertical_scroller, "vertical_scroller",
-	 VERTICAL_SCROLLER}, 
-	{"VT", vertical_tile, "vertical_tile",
-	 VERTICAL_TILE}, 
-	{"VG", vertical_grid, "vertical_grid",
-	 VERTICAL_GRID}, 
-	{"VK", vertical_deck, "vertical_deck",
-	 VERTICAL_DECK}, 
-	{"DW", dwindle, "dwindle", DWINDLE},
-	{"F", fair, "fair", FAIR},
-	{"VF", vertical_fair, "vertical_fair", VERTICAL_FAIR},
+	{"T", tile, "tile", TILE},
 };
+
+
 
 bool special_handle_empty_view(Monitor *m, bool from_view) {
 	if (!is_special_active(m)) {
@@ -1457,9 +623,7 @@ void arrange(Monitor *m, bool want_animation, bool from_view) {
 		m->gappiv = m->special_gappiv;
 	}
 
-	if (m->isoverview) {
-		overviewlayout.arrange(m);
-	} else {
+	{
 		uint32_t tag = get_mon_curtag(m);
 		const Layout *layout = m->pertag->ltidxs[tag];
 		layout->arrange(m);
@@ -1485,5 +649,4 @@ void arrange(Monitor *m, bool want_animation, bool from_view) {
 	}
 
 	printstatus(IPC_WATCH_ARRANGGE);
-	workspace_overview_layout_changed(m);
 }

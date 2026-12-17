@@ -1,14 +1,14 @@
-#include "mango/ipc/ipc.h"
-#include "mango/common/log.h"
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/ext-protocol/ext-workspace.h"
-#include "mango/input/device.h"
-#include "mango/input/keyboard.h"
-#include "mango/layout/layout.h"
-#include "mango/manage/client.h"
-#include "mango/manage/layer.h"
-#include "mango/manage/monitor.h"
+#include "melonwc/ipc/ipc.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/ext-protocol/ext-workspace.h"
+#include "melonwc/input/device.h"
+#include "melonwc/input/keyboard.h"
+#include "melonwc/layout/layout.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/manage/layer.h"
+#include "melonwc/manage/monitor.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <libinput.h>
@@ -316,7 +316,7 @@ int ipc_handle_client_data(int fd, uint32_t mask, void *data) {
 			size_t new_cap = client->buf_cap ? client->buf_cap * 2 : 8192;
 			char *new_buf = realloc(client->buf, new_cap);
 			if (!new_buf) {
-				mango_error(true, WLR_ERROR, "IPC: out of memory");
+				melonwc_error(true, WLR_ERROR, "IPC: out of memory");
 				goto cleanup;
 			}
 			client->buf = new_buf;
@@ -365,7 +365,7 @@ int ipc_handle_connection(int fd, uint32_t mask, void *data) {
 	
 	int flags = fcntl(client_fd, F_GETFL, 0);
 	if (flags == -1 || fcntl(client_fd, F_SETFL, flags | O_NONBLOCK) == -1) {
-		mango_error(true, WLR_ERROR,
+		melonwc_error(true, WLR_ERROR,
 					"failed to set O_NONBLOCK on IPC client socket");
 		close(client_fd);
 		return 0;
@@ -373,7 +373,7 @@ int ipc_handle_connection(int fd, uint32_t mask, void *data) {
 	
 	flags = fcntl(client_fd, F_GETFD, 0);
 	if (flags == -1 || fcntl(client_fd, F_SETFD, flags | FD_CLOEXEC) == -1) {
-		mango_error(true, WLR_ERROR,
+		melonwc_error(true, WLR_ERROR,
 					"failed to set FD_CLOEXEC on IPC client socket");
 		close(client_fd);
 		return 0;
@@ -381,7 +381,7 @@ int ipc_handle_connection(int fd, uint32_t mask, void *data) {
 
 	struct ipc_client_state *client = calloc(1, sizeof(*client));
 	if (!client) {
-		mango_error(true, WLR_ERROR, "failed to allocate IPC client");
+		melonwc_error(true, WLR_ERROR, "failed to allocate IPC client");
 		close(client_fd);
 		return 0;
 	}
@@ -524,7 +524,7 @@ void handle_print_status(struct wl_listener *listener, void *data) {
 			ipc_notify_last_surface_ws_name(m);
 		}
 
-		mango_ext_workspace_printstatus(m);
+		melonwc_ext_workspace_printstatus(m);
 	}
 }
 
@@ -539,7 +539,7 @@ void ipc_cleanup(void) {
 	if (ipc_socket_fd >= 0)
 		close(ipc_socket_fd);
 	unlink(ipc_socket_path);
-	unsetenv("MANGO_INSTANCE_SIGNATURE");
+	unsetenv("MELONWC_INSTANCE_SIGNATURE");
 
 	struct ipc_watch_client *wc, *tmp;
 	wl_list_for_each_safe(wc, tmp, &ipc_watch_clients, link)
@@ -557,10 +557,6 @@ cJSON *tags_mask_to_array(uint32_t tag_mask) {
 cJSON *monitor_active_tags(Monitor *m) {
 	cJSON *arr = cJSON_CreateArray();
 	uint32_t tagset;
-	if (m->isoverview) {
-		cJSON_AddItemToArray(arr, cJSON_CreateNumber(0));
-		return arr;
-	}
 	tagset = get_monitor_active_tagset(m);
 	for (int i = 0; i < config.tag_num; i++)
 		if (tagset & (1 << i))
@@ -608,8 +604,6 @@ cJSON *build_client_json(Client *c) {
 	cJSON_AddNumberToObject(obj, "y", c->geom.y);
 	cJSON_AddNumberToObject(obj, "width", c->geom.width);
 	cJSON_AddNumberToObject(obj, "height", c->geom.height);
-	cJSON_AddNumberToObject(obj, "scroller_proportion",
-							(double)c->scroller_proportion);
 	return obj;
 }
 
@@ -1378,7 +1372,7 @@ void ipc_init(struct wl_event_loop *loop) {
 	if (!xdg_runtime)
 		return;
 
-	snprintf(ipc_socket_path, sizeof(ipc_socket_path), "%s/mango-%d.sock",
+	snprintf(ipc_socket_path, sizeof(ipc_socket_path), "%s/melonwc-%d.sock",
 			 xdg_runtime, getpid());
 
 	ipc_socket_fd = socket(AF_UNIX, SOCK_STREAM, 0);
@@ -1388,7 +1382,7 @@ void ipc_init(struct wl_event_loop *loop) {
 	int flags = fcntl(ipc_socket_fd, F_GETFD, 0);
 	if (flags == -1 ||
 		fcntl(ipc_socket_fd, F_SETFD, flags | FD_CLOEXEC) == -1) {
-		mango_error(true, WLR_ERROR, "failed to set FD_CLOEXEC on IPC socket");
+		melonwc_error(true, WLR_ERROR, "failed to set FD_CLOEXEC on IPC socket");
 		close(ipc_socket_fd);
 		return;
 	}
@@ -1396,7 +1390,7 @@ void ipc_init(struct wl_event_loop *loop) {
 	flags = fcntl(ipc_socket_fd, F_GETFL, 0);
 	if (flags == -1 ||
 		fcntl(ipc_socket_fd, F_SETFL, flags | O_NONBLOCK) == -1) {
-		mango_error(true, WLR_ERROR, "failed to set O_NONBLOCK on IPC socket");
+		melonwc_error(true, WLR_ERROR, "failed to set O_NONBLOCK on IPC socket");
 		close(ipc_socket_fd);
 		return;
 	}
@@ -1417,7 +1411,7 @@ void ipc_init(struct wl_event_loop *loop) {
 	}
 	listen(ipc_socket_fd, 16);
 
-	setenv("MANGO_INSTANCE_SIGNATURE", ipc_socket_path, 1);
+	setenv("MELONWC_INSTANCE_SIGNATURE", ipc_socket_path, 1);
 
 	ipc_event_source = wl_event_loop_add_fd(
 		loop, ipc_socket_fd, WL_EVENT_READABLE, ipc_handle_connection, loop);

@@ -1,13 +1,12 @@
-#include "mango/manage/tab.h"
-#include "mango/common/scene_node.h"
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/draw/text-node.h"
-#include "mango/layout/arrange.h"
-#include "mango/layout/layout.h"
-#include "mango/manage/client.h"
-#include "mango/manage/monitor.h"
-#include "mango/workspace_overview/workspace_overview.h"
+#include "melonwc/manage/tab.h"
+#include "melonwc/common/scene_node.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/draw/text-node.h"
+#include "melonwc/layout/arrange.h"
+#include "melonwc/layout/layout.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/manage/monitor.h"
 #include <stddef.h>
 #include <stdlib.h>
 #include <wlr/types/wlr_scene.h>
@@ -61,13 +60,8 @@ static void tab_bar_set_enabled(Client *c, bool on) {
 }
 
 static bool tab_layout_enabled_for_tag(const Monitor *m, uint32_t tag) {
-	if (!m || !m->pertag || tag >= PERTAG_SLOTS)
-		return false;
-	uint32_t id = m->pertag->ltidxs[tag]->id;
-	if (id == MONOCLE)
-		return config.monocle_tab_mode;
-	if (id == DECK || id == VERTICAL_DECK)
-		return config.deck_tab_mode;
+	(void)m;
+	(void)tag;
 	return false;
 }
 
@@ -76,7 +70,7 @@ static bool is_tab_layout(const Monitor *m) {
 }
 
 bool tab_layout_active(const Monitor *m) {
-	return m && !m->isoverview && is_tab_layout(m);
+	return m && is_tab_layout(m);
 }
 
 static bool tab_state_ok(const Client *c) {
@@ -88,12 +82,9 @@ static bool tab_state_ok(const Client *c) {
 }
 
 static bool tab_is_stack_candidate(Monitor *m, Client *target) {
-	uint32_t id = m->pertag->ltidxs[get_mon_curtag(m)]->id;
-	if (id == MONOCLE)
-		return true;
-	if (id != DECK && id != VERTICAL_DECK)
-		return false;
-	return !target->ismaster;
+	(void)m;
+	(void)target;
+	return false;
 }
 
 static bool tab_client_in_state(Monitor *m, Client *c) {
@@ -102,7 +93,7 @@ static bool tab_client_in_state(Monitor *m, Client *c) {
 }
 
 static bool tab_member_in_view(Client *c, Monitor *m) {
-	return c && m && c->mon == m && !m->isoverview && VISIBLEON(c, m);
+	return c && m && c->mon == m && VISIBLEON(c, m);
 }
 
 static bool tab_focus_can_render(const Client *c) {
@@ -200,9 +191,6 @@ static void clear_tab_projection(Monitor *m) {
 	wl_list_for_each(c, &server.clients, link) {
 		if (c->mon != m)
 			continue;
-		if (m->is_ws_overview && c->wsov_hidden &&
-			!workspace_overview_is_capturing_layout_on(m))
-			continue;
 		bool was_hidden = c->is_tab_hidden;
 		c->tab_prev = NULL;
 		c->tab_next = NULL;
@@ -275,9 +263,6 @@ bool tab_client_hidden_on_tag(const Monitor *m, uint32_t tag, const Client *c) {
 		state->focus_id == c->id || !tab_state_ok(c) || c->isglobal)
 		return false;
 
-	uint32_t layout_id = m->pertag->ltidxs[tag]->id;
-	if ((layout_id == DECK || layout_id == VERTICAL_DECK) && c->ismaster)
-		return false;
 	uint32_t bit = 1u << (tag - 1);
 	return c->tags & bit;
 }
@@ -387,7 +372,7 @@ void tab_update_input_penetration(Client *c) {
 	for (Client *it = head; it; it = it->tab_next) {
 		if (!it->tab_bar)
 			continue;
-		mango_scene_node_set_ignore_hit(&it->tab_bar->scene->node, ignore_hit);
+		melonwc_scene_node_set_ignore_hit(&it->tab_bar->scene->node, ignore_hit);
 	}
 }
 
@@ -444,9 +429,6 @@ bool tab_replace_client_in_tag(Monitor *m, uint32_t tag, Client *old,
 
 void tab_sync_monitor(Monitor *m) {
 	if (!m || !m->wlr_output || !m->wlr_output->enabled || m->iscleanuping)
-		return;
-
-	if (m->isoverview)
 		return;
 
 	if (!is_tab_layout(m)) {
@@ -516,7 +498,7 @@ void client_add_tab_bar(Client *c) {
 	if (!c || config.tab_bar_height <= 0)
 		return;
 
-	c->tab_bar = mango_bar_decoration_create(
+	c->tab_bar = melonwc_bar_decoration_create(
 		c, TabBar, true, server.layers[client_target_layer(c)],
 		config.tabbardata, 0, 0);
 	if (!c->tab_bar)
@@ -529,14 +511,14 @@ void client_add_tab_bar(Client *c) {
 void client_remove_tab_bar(Client *c) {
 	if (!c || !c->tab_bar)
 		return;
-	mango_bar_decoration_destroy(c->tab_bar);
+	melonwc_bar_decoration_destroy(c->tab_bar);
 	c->tab_bar = NULL;
 }
 
 void client_update_tab_bar_title(Client *c) {
 	if (!c || !c->tab_bar)
 		return;
-	mango_bar_decoration_update(c->tab_bar, client_get_title(c),
+	melonwc_bar_decoration_update(c->tab_bar, client_get_title(c),
 								c->mon ? c->mon->wlr_output->scale
 								: server.selected_monitor
 									? server.selected_monitor->wlr_output->scale
@@ -546,7 +528,7 @@ void client_update_tab_bar_title(Client *c) {
 void client_set_tab_bar_config(Client *c) {
 	if (!c || !c->tab_bar)
 		return;
-	mango_bar_decoration_apply_config(c->tab_bar, &config.tabbardata);
+	melonwc_bar_decoration_apply_config(c->tab_bar, &config.tabbardata);
 }
 
 void global_draw_tab_bar(Client *c, int32_t x, int32_t y, int32_t width,
@@ -555,7 +537,7 @@ void global_draw_tab_bar(Client *c, int32_t x, int32_t y, int32_t width,
 		return;
 
 	wlr_scene_node_set_position(&c->tab_bar->scene->node, x, y);
-	mango_bar_decoration_set_size(c->tab_bar, width, height);
+	melonwc_bar_decoration_set_size(c->tab_bar, width, height);
 }
 
 void client_draw_tabbar(Client *c, struct ivec2 offsets) {
@@ -622,7 +604,7 @@ void client_draw_tabbar(Client *c, struct ivec2 offsets) {
 			continue;
 		int32_t w = bar_w + (i < rem ? 1 : 0);
 		global_draw_tab_bar(cur, x, tab_y, w, th);
-		mango_bar_decoration_set_focus(cur->tab_bar, cur->is_tab_focus);
+		melonwc_bar_decoration_set_focus(cur->tab_bar, cur->is_tab_focus);
 		x += w;
 		i++;
 	}

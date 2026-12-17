@@ -2,10 +2,10 @@
 /.vscode
 /result
 /build
-/mango-wlonly
+/melonwc-wlonly
 config.h
-/mango
-mango.o
+/melonwc
+melonwc.o
 util.o
 *-protocol.h
 *-protocol.c

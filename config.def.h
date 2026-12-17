@@ -97,7 +97,7 @@ static ConfigMonitorRule monitor_rules[] = {
 };
 
 static ConfigEnv envs[] = {
-	{ "QS_WM", "mango" },
+	{ "QS_WM", "melonwc" },
 	{ "XCURSOR_SIZE", "24" },
 	{ "QT_QPA_PLATFORM", "wayland" },
 	{ "QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct" },
@@ -112,7 +112,7 @@ static ConfigEnv envs[] = {
 };
 
 static char *exec_once_cmds[] = {
-	"wbg /home/void-prime/.config/mango/lain.jpg &",
+	"wbg /home/void-prime/.config/melonwc/lain.jpg &",
 	"pipewire > /dev/null 2>&1 &",
 	"pipewire-pulse > /dev/null 2>&1 &",
 	"wireplumber > /dev/null 2>&1 &",
@@ -139,8 +139,6 @@ static KeyBinding key_bindings[] = {
 	BIND(WLR_MODIFIER_ALT, XKB_KEY_z, spawn, .v = "zed"),
 	BIND(WLR_MODIFIER_ALT | WLR_MODIFIER_SHIFT, XKB_KEY_o, spawn,
 		 .v = "/home/void-prime/Applications/onlyoffice/AppRun"),
-	BIND(WLR_MODIFIER_ALT, XKB_KEY_l, switch_layout),
-	BIND(WLR_MODIFIER_ALT, XKB_KEY_o, toggle_overview),
 	BIND(WLR_MODIFIER_ALT, XKB_KEY_f, toggle_fullscreen),
 	BIND(WLR_MODIFIER_ALT, XKB_KEY_v, toggle_floating),
 	BIND(WLR_MODIFIER_ALT, XKB_KEY_i, minimize_window),
@@ -254,9 +252,6 @@ Config config = {
 	.animation_duration_tag = 350,
 	.animation_duration_close = 300,
 	.animation_duration_focus = 0,
-	.animation_duration_wsov_open = 260,
-	.animation_duration_wsov_close = 260,
-	.animation_duration_wsov_move = 382,
 	.animation_curve_move = CURVE(0.46, 1.0, 0.29, 0.99),
 	.animation_curve_open = CURVE(0.46, 1.0, 0.29, 0.99),
 	.animation_curve_tag = CURVE(0.46, 1.0, 0.29, 0.99),
@@ -264,19 +259,7 @@ Config config = {
 	.animation_curve_focus = CURVE(0.46, 1.0, 0.29, 0.99),
 	.animation_curve_opafadein = CURVE(0.5, 1.0, 0.75, 1.0),
 	.animation_curve_opafadeout = CURVE(0.5, 1.0, 0.75, 1.0),
-	.animation_curve_wsov_open = CURVE(1.0 / 3.0, 1.0, 2.0 / 3.0, 1.0),
-	.animation_curve_wsov_close = CURVE(1.0 / 3.0, 1.0, 2.0 / 3.0, 1.0),
-	.animation_curve_wsov_move = CURVE(0.26, 0.99, 0.26, 1.0),
 
-	.scroller_structs = 20,
-	.scroller_default_proportion = 0.9f,
-	.scroller_default_proportion_single = 1.0f,
-	.scroller_ignore_proportion_single = 1,
-	.scroller_focus_center = 0,
-	.scroller_prefer_center = 0,
-	.scroller_prefer_overspread = 1,
-	.edge_scroller_pointer_focus = 1,
-	.edge_scroller_focus_allow_speed = 0.0,
 	.focus_cross_monitor = 0,
 	.focusdir_only_zone_overlap = 1,
 	.exchange_cross_monitor = 0,
@@ -286,9 +269,6 @@ Config config = {
 	.view_current_to_back = 0,
 	.no_border_when_single = 0,
 	.no_radius_when_single = 0,
-	.monocle_no_border = 0,
-	.monocle_no_gap = 0,
-	.monocle_no_radius = 0,
 	.snap_distance = 30,
 	.enable_floating_snap = 0,
 	.float_full_to_top = 0,
@@ -300,10 +280,6 @@ Config config = {
 	.gesture_swipe_min_speed_to_force = 10,
 	.focused_opacity = 0.8f,
 	.unfocused_opacity = 0.8f,
-	.scroller_proportion_preset = NULL,
-	.scroller_proportion_preset_count = 0,
-	.circle_layout = NULL,
-	.circle_layout_count = 0,
 
 	.new_is_master = 1,
 	.default_mfact = 0.55f,
@@ -313,34 +289,8 @@ Config config = {
 	.center_master_overspread = 0,
 	.center_when_single_stack = 1,
 
-	.dwindle_vsplit = 1,
-	.dwindle_hsplit = 1,
-	.dwindle_preserve_split = 0,
-	.dwindle_smart_split = 0,
-	.dwindle_drop_simple_split = 1,
-	.dwindle_manual_split = 0,
-	.dwindle_split_ratio = 0.5f,
 
-	.hotarea_size = 5,
-	.hotarea_corner = BOTTOM_LEFT,
-	.enable_hotarea = 0,
-	.hotarea_disable_on_fullscreen = 1,
 
-	.overviewgappi = 1,
-	.overviewgappo = 3,
-	.workspace_overview_focused_dim_opacity = 0.0f,
-	.workspace_overview_unfocused_dim_opacity = 0.2f,
-	.workspace_overview_border_width = 2,
-	.workspace_overview_gap = 5,
-	.workspace_overview_drag_threshold = 5,
-	.workspace_overview_occupied_keep_seen_tags = 1,
-	.workspace_overview_scroll_ratio = 0.8f,
-	.workspace_overview_scroll_direction = WORKSPACE_OVERVIEW_SCROLL_VERTICAL,
-	.workspace_overview_drag_scroll_speed = 1.5f,
-	.workspace_overview_scroll_decel_start_interval = 50,
-	.workspace_overview_scroll_decel_gain = 0.5f,
-	.overcircle_center_ratio = 0.5f,
-	.jump_labels = NULL,
 	.cursor_hide_timeout = 1,
 	.cursor_hide_on_keypress = 0,
 
@@ -418,9 +368,6 @@ Config config = {
 	.dim_unfocused_color = RGBA(0x00000055),
 
 	.smartgaps = 0,
-	.monocle_tab_mode = 1,
-	.monocle_right_button_close = 0,
-	.deck_tab_mode = 1,
 	.gappih = 8,
 	.gappiv = 1,
 	.gappoh = 4,
@@ -500,19 +447,6 @@ Config config = {
 	.xkb_rules_options = "",
 	.keymode = "default",
 
-	.jumplabeldata =
-		{
-			.fg_color = RGBA(0xc4939dff),
-			.bg_color = RGBA(0x323232ff),
-			.focus_fg_color = RGBA(0xeda6b4ff),
-			.focus_bg_color = RGBA(0x4e453cff),
-			.border_color = RGBA(0x8baa9bff),
-			.border_width = 4,
-			.corner_radius = 5,
-			.padding_x = 10,
-			.padding_y = 10,
-			.font_desc = NULL,
-		},
 	.groupbardata =
 		{
 			.fg_color = RGBA(0xc0caf5ff),
@@ -553,5 +487,5 @@ Config config = {
 			.font_desc = NULL,
 		},
 
-	.hdr_depth = MANGO_RENDER_BIT_DEPTH_10,
+	.hdr_depth = MELONWC_RENDER_BIT_DEPTH_10,
 };

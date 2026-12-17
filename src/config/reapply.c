@@ -1,16 +1,16 @@
-#include "mango/config/parse.h"
+#include "melonwc/config/parse.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/dispatch/bind.h"
-#include "mango/layout/layout.h"
-#include "mango/layout/tag_ratio.h"
-#include "mango/manage/monitor.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/dispatch/bind.h"
+#include "melonwc/layout/layout.h"
+#include "melonwc/layout/tag_ratio.h"
+#include "melonwc/manage/monitor.h"
 
 void set_env(void) {
 	for (int32_t i = 0; i < config.env_count; i++) {
@@ -68,12 +68,6 @@ void tag_slot_set_defaults(Monitor *m, uint32_t tag) {
 	m->pertag->nmasters[tag] = config.default_nmaster;
 	m->pertag->mfacts[tag] = config.default_mfact;
 	m->pertag->config_ltidxs[tag] = &layouts[0];
-	m->pertag->scroller_default_proportion[tag] =
-		config.scroller_default_proportion;
-	m->pertag->scroller_default_proportion_single[tag] =
-		config.scroller_default_proportion_single;
-	m->pertag->scroller_ignore_proportion_single[tag] =
-		config.scroller_ignore_proportion_single;
 }
 
 bool tag_rule_matches_monitor(const ConfigTagRule *tr, Monitor *m) {
@@ -96,13 +90,6 @@ bool tag_rule_matches_monitor(const ConfigTagRule *tr, Monitor *m) {
 }
 
 void tag_rule_apply_to_slot(Monitor *m, const ConfigTagRule *tr, uint32_t tag) {
-	int32_t jk;
-
-	for (jk = 0; jk < LENGTH(layouts); jk++) {
-		if (tr->layout_name && strcmp(layouts[jk].name, tr->layout_name) == 0)
-			m->pertag->config_ltidxs[tag] = &layouts[jk];
-	}
-
 	if (tr->no_hide >= 0)
 		m->pertag->no_hide[tag] = tr->no_hide;
 	if (tr->nmaster >= 1)
@@ -113,15 +100,6 @@ void tag_rule_apply_to_slot(Monitor *m, const ConfigTagRule *tr, uint32_t tag) {
 		m->pertag->no_render_border[tag] = tr->no_render_border;
 	if (tr->open_as_floating >= 0)
 		m->pertag->open_as_floating[tag] = tr->open_as_floating;
-	if (tr->scroller_default_proportion > 0.0f)
-		m->pertag->scroller_default_proportion[tag] =
-			tr->scroller_default_proportion;
-	if (tr->scroller_default_proportion_single > 0.0f)
-		m->pertag->scroller_default_proportion_single[tag] =
-			tr->scroller_default_proportion_single;
-	if (tr->scroller_ignore_proportion_single >= 0)
-		m->pertag->scroller_ignore_proportion_single[tag] =
-			tr->scroller_ignore_proportion_single;
 }
 
 void parse_tagrule(Monitor *m) {

@@ -37,7 +37,7 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    if: github.repository == 'mangowm/mango'
+    if: github.repository == 'melonwcwm/melonwc'
     permissions:
       contents: read
       issues: write

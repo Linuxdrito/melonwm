@@ -1,5 +1,5 @@
-#include "mango/config/parse.h"
-#include "mango/config/preset.h"
+#include "melonwc/config/parse.h"
+#include "melonwc/config/preset.h"
 
 #include <ctype.h>
 #include <stdbool.h>
@@ -8,13 +8,13 @@
 #include <string.h>
 #include <strings.h>
 
-#include "mango/common/input-event-codes.h"
-#include "mango/common/log.h"
-#include "mango/common/server.h"
-#include "mango/dispatch/bind.h"
-#include "mango/input/pointer.h"
-#include "mango/manage/client.h"
-#include "mango/switcher/switcher.h"
+#include "melonwc/common/input-event-codes.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/server.h"
+#include "melonwc/dispatch/bind.h"
+#include "melonwc/input/pointer.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/switcher/switcher.h"
 #include <wlr/types/wlr_keyboard.h>
 
 static struct xkb_keymap *reference_keymap_instance = NULL;
@@ -109,24 +109,6 @@ int32_t parse_circle_direction(const char *str) {
 	} else {
 		return PREV;
 	}
-}
-
-int32_t parse_overcircle_direction(const char *str) {
-	char lowerStr[16];
-	int32_t i = 0;
-	while (str[i] && i < 15) {
-		lowerStr[i] = tolower(str[i]);
-		i++;
-	}
-	lowerStr[i] = '\0';
-
-	if (strcmp(lowerStr, "next") == 0)
-		return OVERCIRCLE_NEXT;
-	if (strcmp(lowerStr, "current_next") == 0)
-		return OVERCIRCLE_CURRENT_NEXT;
-	if (strcmp(lowerStr, "current_prev") == 0)
-		return OVERCIRCLE_CURRENT_PREV;
-	return OVERCIRCLE_PREV;
 }
 
 int32_t parse_direction(const char *str) {
@@ -421,9 +403,6 @@ FuncType parse_func_name(char *func_name, Arg *arg, char *arg_value,
 			(*arg).i = PREV;
 			(*arg).i2 = 1;
 		}
-	} else if (strcmp(func_name, "overcircle") == 0) {
-		func = over_circle;
-		(*arg).i = parse_overcircle_direction(arg_value);
 	} else if (strcmp(func_name, "groupfocus") == 0) {
 		func = group_focus;
 		(*arg).i = parse_circle_direction(arg_value);
@@ -473,50 +452,6 @@ FuncType parse_func_name(char *func_name, Arg *arg, char *arg_value,
 		bool has_name = arg_value2 && arg_value2[0] != '\0' &&
 						!(strlen(arg_value2) == 1 && arg_value2[0] == '0');
 		(*arg).v = has_name ? strdup(arg_value2) : NULL;
-	} else if (strcmp(func_name, "toggleoverview") == 0) {
-		func = toggle_overview;
-		(*arg).i = atoi(arg_value) == 1;
-	} else if (strcmp(func_name, "enteroverview") == 0) {
-		func = enter_overview;
-	} else if (strcmp(func_name, "leaveoverview") == 0) {
-		func = leave_overview;
-	} else if (strcmp(func_name, "toggleworkspaceoverview") == 0) {
-		func = toggle_workspace_overview;
-		(*arg).i2 = WORKSPACE_OVERVIEW_GRID;
-		if (strcmp(arg_value, "scroll_occupied") == 0) {
-			(*arg).i = OCCUPIED_WORKSPACE;
-			(*arg).i2 = WORKSPACE_OVERVIEW_SCROLL;
-		} else if (strcmp(arg_value, "scroll_all") == 0) {
-			(*arg).i = ALL_WORKSPACE;
-			(*arg).i2 = WORKSPACE_OVERVIEW_SCROLL;
-		} else {
-			(*arg).i = (strcmp(arg_value, "occupied") == 0) ? OCCUPIED_WORKSPACE
-															: ALL_WORKSPACE;
-		}
-	} else if (strcmp(func_name, "enterworkspaceoverview") == 0) {
-		func = enter_workspace_overview;
-		(*arg).i2 = WORKSPACE_OVERVIEW_GRID;
-		if (strcmp(arg_value, "scroll_occupied") == 0) {
-			(*arg).i = OCCUPIED_WORKSPACE;
-			(*arg).i2 = WORKSPACE_OVERVIEW_SCROLL;
-		} else if (strcmp(arg_value, "scroll_all") == 0) {
-			(*arg).i = ALL_WORKSPACE;
-			(*arg).i2 = WORKSPACE_OVERVIEW_SCROLL;
-		} else {
-			(*arg).i = (strcmp(arg_value, "occupied") == 0) ? OCCUPIED_WORKSPACE
-															: ALL_WORKSPACE;
-		}
-	} else if (strcmp(func_name, "leaveworkspaceoverview") == 0) {
-		func = leave_workspace_overview;
-	} else if (strcmp(func_name, "togglejump") == 0) {
-		func = toggle_jump;
-		(*arg).i = atoi(arg_value) == 1;
-	} else if (strcmp(func_name, "set_proportion") == 0) {
-		func = set_proportion;
-		(*arg).f = atof(arg_value);
-	} else if (strcmp(func_name, "switch_proportion_preset") == 0) {
-		func = switch_proportion_preset;
-		(*arg).i = parse_circle_direction(arg_value);
 	} else if (strcmp(func_name, "viewtoleft") == 0) {
 		func = view_to_left;
 		(*arg).i = atoi(arg_value);
@@ -573,11 +508,6 @@ FuncType parse_func_name(char *func_name, Arg *arg, char *arg_value,
 	} else if (strcmp(func_name, "switch_keyboard_layout") == 0) {
 		func = switch_keyboard_layout;
 		(*arg).i = CLAMP_INT(atoi(arg_value), 0, 100);
-	} else if (strcmp(func_name, "setlayout") == 0) {
-		func = set_layout;
-		(*arg).v = strdup(arg_value);
-	} else if (strcmp(func_name, "switch_layout") == 0) {
-		func = switch_layout;
 	} else if (strcmp(func_name, "togglefloating") == 0) {
 		func = toggle_floating;
 	} else if (strcmp(func_name, "togglefullscreen") == 0) {
@@ -733,19 +663,8 @@ FuncType parse_func_name(char *func_name, Arg *arg, char *arg_value,
 	} else if (strcmp(func_name, "sleep_toggle_monitor") == 0) {
 		func = sleep_toggle_monitor;
 		(*arg).v = strdup(arg_value);
-	} else if (strcmp(func_name, "scroller_stack") == 0) {
-		func = scroller_stack;
-		(*arg).i = parse_direction(arg_value);
 	} else if (strcmp(func_name, "toggle_all_floating") == 0) {
 		func = toggle_all_floating;
-	} else if (strcmp(func_name, "dwindle_toggle_split_direction") == 0) {
-		func = dwindle_toggle_split_direction;
-	} else if (strcmp(func_name, "dwindle_split_horizontal") == 0) {
-		func = dwindle_split_horizontal;
-	} else if (strcmp(func_name, "dwindle_split_vertical") == 0) {
-		func = dwindle_split_vertical;
-	} else if (strcmp(func_name, "dwindle_toggle_current_split") == 0) {
-		func = dwindle_toggle_current_split;
 	} else {
 		return NULL;
 	}

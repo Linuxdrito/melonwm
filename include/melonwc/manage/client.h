@@ -1,0 +1,387 @@
+#ifndef __MANAGE_CLIENT_H__
+#define __MANAGE_CLIENT_H__ 1
+
+#include "melonwc/animation/common.h"
+#include "melonwc/common/types.h"
+#include "melonwc/config/parse.h"
+#include "melonwc/draw/dim-node.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/types.h>
+#include <wayland-server-core.h>
+#include <wlr/util/box.h>
+
+ 
+
+enum {
+	XDGShell,
+	LayerShell,
+	Snapshot,
+	XdgPopup,
+	XdgImPopup,
+	GroupBar,
+	TabBar,
+	TitleMessageBar
+};  
+
+
+ 
+
+enum { UP, DOWN, LEFT, RIGHT, UNDIR, ALLDIR };  
+
+#define ISTILED(A)                                                             \
+	(A && !(A)->isfloating && !(A)->isminimized && !(A)->iskilling &&          \
+	 !(A)->ismaximizescreen && !(A)->isfullscreen && !(A)->isunglobal)
+#define ISNORMAL(A)                                                            \
+	(A && !(A)->isminimized && !(A)->iskilling && !(A)->isunglobal)
+#define ISFAKETILED(A)                                                         \
+	(A && !(A)->isfloating && !(A)->isminimized && !(A)->iskilling &&          \
+	 !(A)->isunglobal)
+#define VISIBLEON(C, M)                                                        \
+	((C) && (M) && (C)->mon == (M) && !(C)->isminimized &&                     \
+	 (((C)->tags & (M)->tagset[(M)->seltags] || (C)->isglobal ||               \
+	   (C)->isunglobal)))
+#define TAGMATCH(C, M)                                                         \
+	((C) && (M) && (C)->mon == (M) && !(C)->isminimized &&                     \
+	 (((C)->tags & (M)->tagset[(M)->seltags])))
+#define SCRATCHPAD_SHOWN(C) ((C) && (C)->is_in_scratchpad && !(C)->isminimized)
+#define ISFULLSCREEN(A)                                                        \
+	((A)->isfullscreen || (A)->ismaximizescreen)
+
+struct Client {
+	 
+	uint32_t type; 
+	struct wlr_box geom, pending, float_geom, animainit_geom,
+		drag_begin_geom;  
+	Monitor *mon;
+	struct wlr_scene_tree *scene;
+	struct wlr_scene_rect *border;  
+	struct wlr_scene_rect *droparea;
+	struct wlr_scene_rect *splitindicator[4];
+	struct wlr_scene_shadow *shadow;
+	struct wlr_scene_blur *blur;
+	struct wlr_scene_tree *scene_surface;
+	struct wlr_scene_tree *image_capture_tree;
+	struct wlr_scene *image_capture_scene;
+	struct wlr_ext_image_capture_source_v1 *image_capture_source;
+	struct wlr_scene_rect *shield;
+	MelonwcDimNode *dim_node;
+	struct wl_list link;
+	struct wl_list flink;
+	struct wl_list fadeout_link;
+	struct wlr_xdg_surface *xdg;
+	struct wl_listener commit;
+	struct wl_listener map;
+	struct wl_listener maximize;
+	struct wl_listener minimize;
+	struct wl_listener unmap;
+	struct wl_listener destroy;
+	struct wl_listener set_title;
+	struct wl_listener fullscreen;
+	uint32_t bw;
+	uint32_t tags, oldtags;
+	bool dirty;
+	int32_t xdg_geo_x, xdg_geo_y;
+	uint32_t configure_serial;
+	struct wlr_foreign_toplevel_handle_v1 *foreign_toplevel;
+	int32_t isfloating, stayfocused, isurgent, isfullscreen, isfakefullscreen,
+		need_float_size_reduce, isminimized, isoverlay, no_size_hint,
+		ignore_maximize, ignore_minimize, idleinhibit_when_focus,
+		vrr_only_fullscreen, force_render, activation_bypass;
+	int32_t ismaximizescreen;
+	int32_t fullscreen_backup_x, fullscreen_backup_y, fullscreen_backup_w,
+		fullscreen_backup_h;
+
+
+
+	struct wlr_xdg_toplevel_decoration_v1 *decoration;
+	struct wl_listener foreign_activate_request;
+	struct wl_listener foreign_fullscreen_request;
+	struct wl_listener foreign_close_request;
+	struct wl_listener foreign_destroy;
+	struct wl_listener foreign_minimize_request;
+	struct wl_listener foreign_maximize_request;
+	struct wl_listener set_decoration_mode;
+	struct wl_listener destroy_decoration;
+
+	int32_t animation_type_open;
+	int32_t animation_type_close;
+	int32_t is_in_scratchpad;
+	int32_t isfloating_before_scratchpad;
+	int32_t iscustomsize;
+	int32_t iscustompos;
+	int32_t isglobal;
+	int32_t no_border;
+	int32_t no_shadow;
+	int32_t no_radius;
+	int32_t no_animation;
+	int32_t isopensilent;
+	int32_t istagsilent;
+	int32_t iskilling;
+	int32_t isnamedscratchpad;
+	int32_t shield_when_capture;
+	bool is_pending_open_animation;
+	bool need_output_flush;
+	struct melonwc_animation animation;
+	struct melonwc_opacity_animation opacity_animation;
+	int32_t isterm, no_swallow;
+	int32_t allow_csd;
+	int32_t force_fakemaximize;
+	int32_t force_tiled_state;
+	pid_t pid;
+	Client *swallowdby, *swallowing;
+	bool is_clip_to_hide;
+	bool drag_to_tile;
+	bool scratchpad_switching_mon;
+	bool scratchpad_tagin;
+	bool fake_no_border;
+	int32_t no_focus;
+	int32_t no_fade_in;
+	int32_t no_fade_out;
+	int32_t no_force_center;
+	int32_t isunglobal;
+	float focused_opacity;
+	float unfocused_opacity;
+	char oldmonname[128];
+	int32_t no_blur;
+	float blur_opacity;
+	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_toplevel;
+	double master_mfact_per, master_inner_per, stack_inner_per;
+	double master_size_weight, stack_size_weight;
+	double old_master_mfact_per, old_master_inner_per, old_stack_inner_per;
+	bool ismaster;
+	bool old_ismaster;
+	bool cursor_in_upper_half, cursor_in_left_half;
+	bool isleftstack;
+	int32_t tearing_hint;
+	int32_t force_tearing;
+	int32_t confine_pointer;
+	int32_t allow_shortcuts_inhibit;
+	bool isfocusing;
+	bool enable_drop_area_draw;
+	int32_t drop_direction;
+	struct wlr_box drag_tile_float_backup_geom;
+	uint32_t id;
+	 
+	MelonwcBarDecoration *group_bar;
+	Client *group_prev;
+	Client *group_next;
+	bool is_group_focus;
+
+	 
+	MelonwcBarDecoration *tab_bar;
+	Client *tab_prev;
+	Client *tab_next;
+	bool is_tab_focus;
+	bool is_tab_hidden;
+
+	 
+	bool tag_visible;
+	 
+	bool snapshot_temp_visible;
+	 
+	bool is_surface_hidden;
+	 
+	struct wlr_box surface_clip;
+	 
+};
+
+#define CLIENT_GROUP_PREV_OFF offsetof(Client, group_prev)
+#define CLIENT_GROUP_NEXT_OFF offsetof(Client, group_next)
+#define CLIENT_TAB_PREV_OFF offsetof(Client, tab_prev)
+#define CLIENT_TAB_NEXT_OFF offsetof(Client, tab_next)
+
+void client_park(Client *c);
+void client_unpark(Client *c, Client *anchor);
+bool client_is_parked(Client *c);
+void reset_fixed_rule_properties(Client *c);
+void apply_fixed_rule_properties(Client *c, const ConfigWinRule *r);
+void apply_runtime_rule_properties(Client *c, const ConfigWinRule *r);
+void apply_initial_rule_properties(Client *c, const ConfigWinRule *r);
+bool is_window_rule_matches(const ConfigWinRule *r, const char *appid,
+							const char *title);
+void client_swap_layout_properties(Client *c1, Client *c2);
+void client_swap_monitors_and_tags(Client *c1, Client *c2);
+void finish_exchange_arrange_and_focus(Client *c1, Client *c2, Monitor *m1,
+									   Monitor *m2);
+
+struct wlr_surface *client_surface(Client *c);
+bool client_uses_transparent_rendering(Client *c);
+int32_t toplevel_from_wlr_surface(struct wlr_surface *s, Client **pc,
+								  LayerSurface **pl);
+
+ 
+void client_activate_surface(struct wlr_surface *s, int32_t activated);
+const char *client_get_appid(Client *c);
+uint32_t get_client_tag_idx(const Client *c);
+int32_t client_get_pid(Client *c);
+void client_get_clip(Client *c, struct wlr_box *clip);
+void client_get_geometry(Client *c, struct wlr_box *geom);
+void client_surface_get_source_box(struct wlr_surface *surface,
+								   const struct wlr_fbox *surface_box,
+								   struct wlr_fbox *source_box);
+Client *client_get_parent(Client *c);
+int32_t client_has_children(Client *c);
+const char *client_get_title(Client *c);
+int32_t client_is_float_type(Client *c);
+int32_t client_is_rendered_on_mon(Client *c, Monitor *m);
+void client_notify_enter(struct wlr_surface *s, struct wlr_keyboard *kb);
+void client_send_close(Client *c);
+void client_set_border_color(Client *c, const float color[4]);
+void client_set_state_colors(Client *c, const float border_color[4],
+							 const float dim_color[4]);
+void client_set_scale(struct wlr_surface *s, float scale);
+
+uint32_t client_set_size(Client *c, uint32_t width, uint32_t height,
+						 bool force_configure);
+void client_set_maximized(Client *c, bool maximized);
+void client_set_tiled(Client *c, uint32_t edges);
+void client_sync_tiled_hint(Client *c);
+
+int32_t client_wants_fullscreen(Client *c);
+bool client_request_minimize(Client *c, void *data);
+bool client_request_maximize(Client *c, void *data);
+void client_set_size_bound(Client *c);
+bool check_hit_no_border(Client *c);
+Client *client_find_terminal(Client *w);
+Client *get_client_by_id_or_title(const char *arg_id, const char *arg_title);
+
+struct wlr_box 
+client_center_geometry(Client *c, Monitor *tm, struct wlr_box geom,
+					   int32_t offsetx, int32_t offsety);
+ 
+bool is_window_rule_matches(const ConfigWinRule *r, const char *appid,
+							const char *title);
+Client *find_client_by_direction(Client *tc, const Arg *arg, bool findfloating);
+Client *direction_select(const Arg *arg);
+ 
+
+
+Client *client_focus_top(Monitor *m);
+Client *get_next_stack_client(Client *c, bool reverse, bool skip_master);
+float *get_border_color(Client *c);
+float *get_dim_color(Client *c);
+
+int32_t is_single_bit_set(uint32_t x);
+bool client_only_in_one_tag(Client *c);
+bool client_is_in_same_stack(Client *sc, Client *tc, Client *fc);
+Client *get_focused_stack_client(Client *sc, Client *custom_focus_client);
+void apply_initial_rule_properties(Client *c, const ConfigWinRule *r);
+void set_float_malposition(Client *tc);
+void client_reset_mon_tags(Client *c, Monitor *mon, uint32_t newtags);
+void check_match_tag_floating_rule(Client *c, Monitor *mon);
+void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags);
+void apply_window_snap(Client *c);
+ 
+
+
+
+void handle_new_xdg_toplevel(struct wl_listener *listener, void *data);
+void init_client_properties(Client *c);
+void handle_client_map(struct wl_listener *listener, void *data);
+void handle_client_commit(struct wl_listener *listener, void *data);
+void handle_client_unmap(struct wl_listener *listener, void *data);
+void handle_client_destroy(struct wl_listener *listener, void *data);
+void handle_client_request_fullscreen(struct wl_listener *listener, void *data);
+void handle_client_request_maximize(struct wl_listener *listener, void *data);
+void handle_client_request_minimize(struct wl_listener *listener, void *data);
+void handle_client_set_title(struct wl_listener *listener, void *data);
+void handle_client_activation_request(struct wl_listener *listener, void *data);
+void pending_kill_client(Client *c);
+bool client_blur_uses_wallpaper(Client *c);
+void client_sync_blur_optimized(Client *c);
+void iter_xdg_scene_buffers(struct wlr_scene_buffer *buffer, int32_t sx,
+							int32_t sy, void *user_data);
+void scene_buffer_apply_opacity(struct wlr_scene_buffer *buffer, int32_t sx,
+								int32_t sy, void *data);
+void client_set_opacity(Client *c, double opacity);
+bool client_stay_focused_blocks(Client *incoming);
+void client_focus(Client *c, int32_t lift);
+void client_ensure_constraint(Client *c);
+void client_active(Client *c);
+void client_view_on_monitor(const Arg *arg, bool want_animation, Monitor *m,
+							bool changefocus);
+void client_switch_view(const Arg *arg, bool want_animation);
+void tag_client(const Arg *arg, Client *target_client);
+void show_hide_client(Client *c);
+void client_set_monitor(Client *c, Monitor *m, uint32_t newtags, bool focus);
+bool client_set_monitor_adapted(Client *c, Monitor *m, uint32_t newtags,
+								bool focus);
+void client_change_mon(Client *c, Monitor *m);
+void view_insert_shift_tags(Monitor *m, uint32_t target);
+void client_set_floating(Client *c, int32_t floating, bool want_animation);
+void client_set_fullscreen(Client *c, int32_t fullscreen, bool rearrange);
+void client_set_fake_fullscreen(Client *c, int32_t fakefullscreen);
+void client_set_maximize_screen(Client *c, int32_t maximizescreen,
+								bool rearrange);
+void reset_maximizescreen_size(Client *c);
+void set_minimized(Client *c);
+void unminimize(Client *c);
+void clear_fullscreen_and_maximized_state(Monitor *m);
+void clear_fullscreen_for_incoming_tiled_client(Client *incoming);
+
+ 
+void clear_fullscreen_flag(Client *c);
+void client_pending_fullscreen_state(Client *c, int32_t isfullscreen);
+void client_pending_maximized_state(Client *c, int32_t ismaximized);
+void client_pending_minimized_state(Client *c, int32_t isminimized);
+void show_scratchpad(Client *c);
+bool switch_scratchpad_client_state(Client *c);
+void apply_named_scratchpad(Client *target_client);
+void client_update_border_color(Client *c);
+void client_add_dim_node(Client *c);
+void client_exchange(Client *c1, Client *c2);
+void client_replace(Client *c, Client *w, bool is_group_change_member,
+					bool is_swallow);
+bool client_jump_to_monitor(Client *c, Monitor *m, int32_t dir);
+void client_move_to_monitor(Client *c, Client *target, int32_t dir);
+void client_update_oldmonname_record(Client *c, Monitor *m);
+void client_set_bounds(Client *c, struct wlr_box *bbox);
+void client_swap_layout_properties(Client *c1, Client *c2);
+void client_swap_monitors_and_tags(Client *c1, Client *c2);
+void finish_exchange_arrange_and_focus(Client *c1, Client *c2, Monitor *m1,
+									   Monitor *m2);
+void client_tile_resize(Client *c, struct wlr_box geo, int32_t interact);
+uint32_t generate_client_id(void);
+void client_pending_force_kill(Client *c);
+uint32_t client_target_layer(Client *c);
+void client_sync_layer(Client *c);
+void client_add_group_bar(Client *c);
+bool client_wants_group_bar(Client *c);
+void client_update_group_bar_title(Client *c);
+void client_set_group_bar_config(Client *c);
+void client_remove_group_bar(Client *c);
+bool client_group_swap_focus(Client *c);
+void client_focus_group_member(Client *c);
+void client_check_tab_node_visible(Client *c);
+void client_raise_group(Client *c);
+void client_reparent_group(Client *c);
+void client_handle_decorate_click(MelonwcBarDecoration *gb);
+void client_set_group_mon(Client *c, Monitor *m);
+void client_set_group_config(Client *c);
+void client_group_detach(Client *c);
+void client_group_replace(Client *old, Client *new);
+Client *client_group_active(Client *c);
+Client *client_group_head(Client *c);
+Client *client_group_focused(Client *c);
+bool client_is_group_member(const Client *c);
+
+Client *client_chain_head(Client *c, size_t prev_off);
+void client_chain_unlink(Client *c, size_t prev_off, size_t next_off);
+
+bool client_gesture_driven(const Client *c);
+bool client_should_visible(Client *c);
+void client_update_visibility(Client *c);
+void melonwc_surface_frame_done(struct wlr_surface *surface, int sx, int sy,
+							  void *data);
+
+
+
+
+
+
+void client_send_frame_done(Client *c, const struct timespec *now);
+bool client_force_render(Client *c);
+
+#endif

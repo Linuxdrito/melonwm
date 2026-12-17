@@ -1,0 +1,8 @@
+[Desktop Entry]
+Encoding=UTF-8
+Name=Melonwc
+DesktopNames=melonwc;wlroots
+Comment=melonwc WM
+Exec=melon
+Icon=melonwc
+Type=Application

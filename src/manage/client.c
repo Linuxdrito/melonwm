@@ -1,31 +1,27 @@
-#include "mango/manage/client.h"
-#include "mango/animation/client.h"
-#include "mango/common/input-event-codes.h"
-#include "mango/common/log.h"
-#include "mango/common/scene_node.h"
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/dispatch/bind.h"
-#include "mango/draw/title-message-bar.h"
-#include "mango/ext-protocol/foreign-toplevel.h"
-#include "mango/ext-protocol/text-input.h"
-#include "mango/input/keyboard.h"
-#include "mango/input/pointer.h"
-#include "mango/input/seat.h"
-#include "mango/ipc/ipc.h"
-#include "mango/layout/arrange.h"
-#include "mango/layout/dwindle.h"
-#include "mango/layout/layout.h"
-#include "mango/layout/scroll.h"
-#include "mango/layout/tag_ratio.h"
-#include "mango/manage/drag_drop.h"
-#include "mango/manage/layer.h"
-#include "mango/manage/misc.h"
-#include "mango/manage/monitor.h"
-#include "mango/manage/tab.h"
-#include "mango/overview/overview.h"
-#include "mango/switcher/switcher.h"
-#include "mango/workspace_overview/workspace_overview.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/animation/client.h"
+#include "melonwc/common/input-event-codes.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/scene_node.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/dispatch/bind.h"
+#include "melonwc/draw/title-message-bar.h"
+#include "melonwc/ext-protocol/foreign-toplevel.h"
+#include "melonwc/ext-protocol/text-input.h"
+#include "melonwc/input/keyboard.h"
+#include "melonwc/input/pointer.h"
+#include "melonwc/input/seat.h"
+#include "melonwc/ipc/ipc.h"
+#include "melonwc/layout/arrange.h"
+#include "melonwc/layout/layout.h"
+#include "melonwc/layout/tag_ratio.h"
+#include "melonwc/manage/drag_drop.h"
+#include "melonwc/manage/layer.h"
+#include "melonwc/manage/misc.h"
+#include "melonwc/manage/monitor.h"
+#include "melonwc/manage/tab.h"
+#include "melonwc/switcher/switcher.h"
 #include <fcntl.h>
 #include <scenefx/render/fx_renderer/fx_renderer.h>
 #include <scenefx/types/fx/blur_data.h>
@@ -249,7 +245,7 @@ int32_t client_is_rendered_on_mon(Client *c, Monitor *m) {
 
 void client_notify_enter(struct wlr_surface *s, struct wlr_keyboard *kb) {
 	if (!kb) {
-		mango_seat_keyboard_notify_enter(server.seat, s, NULL, 0, NULL);
+		melonwc_seat_keyboard_notify_enter(server.seat, s, NULL, 0, NULL);
 		return;
 	}
 
@@ -261,7 +257,7 @@ void client_notify_enter(struct wlr_surface *s, struct wlr_keyboard *kb) {
 		if (!keyboard_is_bound_key(kb->keycodes[i] + 8))
 			keys[num_keys++] = kb->keycodes[i];
 	}
-	mango_seat_keyboard_notify_enter(server.seat, s, keys, num_keys,
+	melonwc_seat_keyboard_notify_enter(server.seat, s, keys, num_keys,
 									 &kb->modifiers);
 }
 
@@ -280,7 +276,7 @@ void client_set_state_colors(Client *c, const float border_color[4],
 	client_set_border_color(c, border_color);
 
 	if (c->dim_node) {
-		mango_dim_node_set_color(c->dim_node, dim_color);
+		melonwc_dim_node_set_color(c->dim_node, dim_color);
 	}
 }
 
@@ -421,21 +417,15 @@ bool check_hit_no_border(Client *c) {
 		hit_no_border = true;
 	}
 
-	if (c->mon && !c->mon->isoverview &&
-		c->mon->pertag->no_render_border[get_client_tag_idx(c)]) {
+	if (c->mon && c->mon->pertag->no_render_border[get_client_tag_idx(c)]) {
 		hit_no_border = true;
 	}
 
 	if (config.no_border_when_single && c && c->mon &&
-		((ISSCROLLTILED(c) && c->mon->visible_fake_tiling_clients == 1) ||
-		 c->mon->visible_clients == 1)) {
+		c->mon->visible_fake_tiling_clients == 1) {
 		hit_no_border = true;
 	}
 
-	if (config.monocle_no_border && ISFAKETILED(c) && !c->mon->isoverview &&
-		is_monocle_layout(c->mon)) {
-		hit_no_border = true;
-	}
 	return hit_no_border;
 }
 
@@ -561,27 +551,6 @@ bool is_window_rule_matches(const ConfigWinRule *r, const char *appid,
 			regex_match(r->title, title));
 }
 
-Client *center_tiled_select(Monitor *m) {
-	Client *c = NULL;
-	Client *target_c = NULL;
-	int64_t mini_distance = -1;
-	int32_t dirx, diry;
-	int64_t distance;
-	wl_list_for_each(c, &server.clients, link) {
-		if (c && VISIBLEON(c, m) && ISSCROLLTILED(c) &&
-			client_surface(c)->mapped && !c->isfloating) {
-			dirx = c->geom.x + c->geom.width / 2 - (m->w.x + m->w.width / 2);
-			diry = c->geom.y + c->geom.height / 2 - (m->w.y + m->w.height / 2);
-			distance = dirx * dirx + diry * diry;
-			if (distance < mini_distance || mini_distance == -1) {
-				mini_distance = distance;
-				target_c = c;
-			}
-		}
-	}
-	return target_c;
-}
-
 Client *find_client_by_direction(Client *tc, const Arg *arg,
 								 bool findfloating) {
 	Client *c = NULL;
@@ -684,8 +653,7 @@ Client *find_client_by_direction(Client *tc, const Arg *arg,
 			if (step == 0) {
 				if (!tc->mon || c->mon != tc->mon)
 					continue;
-				if (!tc->mon->isoverview &&
-					!client_is_in_same_stack(tc, c, NULL))
+				if (!client_is_in_same_stack(tc, c, NULL))
 					continue;
 			}
 
@@ -737,8 +705,7 @@ Client *direction_select(const Arg *arg) {
 	if (!tc)
 		return NULL;
 
-	if (tc && (tc->isfullscreen || tc->ismaximizescreen) &&
-		(!is_scroller_layout(server.selected_monitor) || tc->isfloating)) {
+	if (tc && (tc->isfullscreen || tc->ismaximizescreen)) {
 		return NULL;
 	}
 
@@ -848,117 +815,17 @@ bool client_is_in_same_stack(Client *sc, Client *tc, Client *fc) {
 	if (!sc || !tc || !sc->mon)
 		return false;
 
-	uint32_t id = sc->mon->pertag->ltidxs[get_client_tag_idx(sc)]->id;
-
-	if ((id != SCROLLER && id != VERTICAL_SCROLLER) &&
-		tc->mon != server.selected_monitor &&
+	if (tc->mon != server.selected_monitor &&
 		(tc->isfullscreen || tc->ismaximizescreen))
 		return true;
 
-	if (id == MONOCLE) {
+	if (tc->tab_prev || tc->tab_next)
 		return !tc->is_tab_hidden;
-	}
-
-	if (id == SCROLLER || id == VERTICAL_SCROLLER) {
-		Client *source_stack_head = scroll_get_stack_head_client(sc);
-		Client *target_stack_head = scroll_get_stack_head_client(tc);
-		Client *fc_head = fc ? scroll_get_stack_head_client(fc) : NULL;
-
-		if (fc && fc_head == source_stack_head)
-			return false;
-		if (source_stack_head == target_stack_head)
-			return true;
-		else
-			return false;
-	}
-
-	if (id == TILE || id == VERTICAL_TILE || id == DECK ||
-		id == VERTICAL_DECK || id == RIGHT_TILE) {
-		if (tc->tab_prev || tc->tab_next)
-			return !tc->is_tab_hidden;
-		if (tc->ismaster ^ sc->ismaster)
-			return false;
-		if (fc && !(fc->ismaster ^ sc->ismaster))
-			return false;
-		else
-			return true;
-	}
-
-	if (id == CENTER_TILE) {
-		if (tc->ismaster ^ sc->ismaster)
-			return false;
-		if (fc && !(fc->ismaster ^ sc->ismaster))
-			return false;
-		if (sc->geom.x == tc->geom.x)
-			return true;
-		else
-			return false;
-	}
-
-	return false;
-}
-
-static int32_t dwindle_node_depth(DwindleNode *node) {
-	int32_t depth = 0;
-	for (; node && node->parent; node = node->parent)
-		depth++;
-	return depth;
-}
-
-static DwindleNode *dwindle_node_lca(DwindleNode *a, DwindleNode *b) {
-	if (!a || !b)
-		return NULL;
-
-	int32_t da = dwindle_node_depth(a);
-	int32_t db = dwindle_node_depth(b);
-	while (da > db) {
-		a = a->parent;
-		da--;
-	}
-	while (db > da) {
-		b = b->parent;
-		db--;
-	}
-	while (a && b && a != b) {
-		a = a->parent;
-		b = b->parent;
-	}
-	return a;
-}
-
- 
-
-
-
-
-
-static DwindleNode *dwindle_focus_block_root(DwindleNode *root, Client *sc,
-											 Client *fc) {
-	DwindleNode *sc_leaf = dwindle_find_leaf(root, sc);
-	DwindleNode *fc_leaf = fc ? dwindle_find_leaf(root, fc) : NULL;
-	if (!sc_leaf || !fc_leaf || sc_leaf == fc_leaf || !fc_leaf->parent)
-		return NULL;
-
-	 
-
-
-	DwindleNode *lca = dwindle_node_lca(sc_leaf, fc_leaf);
-	if (lca != fc_leaf->parent)
-		return NULL;
-
-	DwindleNode *branch = (lca->first == fc_leaf) ? lca->second : lca->first;
-	if (!branch || !branch->is_split)
-		return NULL;
-	return branch;
-}
-
-static bool dwindle_focus_block_has_client(DwindleNode *node, Client *c) {
-	if (!node)
+	if (tc->ismaster ^ sc->ismaster)
 		return false;
-	if (!node->is_split)
-		return node->client == c;
-	return dwindle_focus_block_has_client(node->first, c) ||
-		   dwindle_focus_block_has_client(node->second, c);
+	if (fc && !(fc->ismaster ^ sc->ismaster))
+		return false;
+	return true;
 }
 
 Client *get_focused_stack_client(Client *sc, Client *custom_focus_client) {
@@ -972,19 +839,6 @@ Client *get_focused_stack_client(Client *sc, Client *custom_focus_client) {
 	if (fc->isfloating || sc->isfloating)
 		return sc;
 
-	bool is_dwindle = false;
-	DwindleNode *dwindle_block = NULL;
-
-	if (sc->mon && sc->mon->pertag) {
-		uint32_t tag = get_client_tag_idx(sc);
-		const Layout *layout = sc->mon->pertag->ltidxs[tag];
-		if (layout && layout->id == DWINDLE) {
-			is_dwindle = true;
-			dwindle_block = dwindle_focus_block_root(
-				sc->mon->pertag->dwindle_root[tag], sc, fc);
-		}
-	}
-
 	wl_list_for_each(tc, &server.focus_stack, flink) {
 		if (tc->iskilling || tc->isunglobal)
 			continue;
@@ -992,13 +846,6 @@ Client *get_focused_stack_client(Client *sc, Client *custom_focus_client) {
 			continue;
 		if (tc == fc)
 			continue;
-
-		if (is_dwindle) {
-			if (dwindle_block &&
-				dwindle_focus_block_has_client(dwindle_block, tc))
-				return tc;
-			continue;
-		}
 
 		if (client_is_in_same_stack(sc, tc, fc)) {
 			return tc;
@@ -1091,9 +938,6 @@ void apply_runtime_rule_properties(Client *c, const ConfigWinRule *r) {
 	APPLY_INT_PROP(c, r, isglobal);
 	APPLY_INT_PROP(c, r, isoverlay);
 	APPLY_INT_PROP(c, r, isunglobal);
-
-	APPLY_FLOAT_PROP(c, r, scroller_proportion);
-	APPLY_FLOAT_PROP(c, r, scroller_proportion_single);
 }
 
 void apply_initial_rule_properties(Client *c, const ConfigWinRule *r) {
@@ -1111,7 +955,7 @@ void set_float_malposition(Client *tc) {
 	if (!tc || !tc->mon)
 		return;
 
-	offset = MANGO_MIN(tc->mon->w.width / 20, tc->mon->w.height / 20);
+	offset = MELONWC_MIN(tc->mon->w.width / 20, tc->mon->w.height / 20);
 
 	wl_list_for_each(c, &server.clients, link) {
 		if (c->isfloating && c != tc && VISIBLEON(c, tc->mon) &&
@@ -1146,10 +990,8 @@ void set_float_malposition(Client *tc) {
 }
 
 void client_reset_mon_tags(Client *c, Monitor *mon, uint32_t newtags) {
-	if (!newtags && mon && !mon->isoverview) {
+	if (!newtags && mon) {
 		c->tags = mon->tagset[mon->seltags];
-	} else if (!newtags && mon && mon->isoverview) {
-		c->tags = mon->ovbk_current_tagset;
 	} else if (newtags) {
 		uint32_t masked =
 			(newtags & TAG0_MASK) ? TAG0_MASK : (newtags & TAGMASK);
@@ -1232,15 +1074,7 @@ void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
 			c->isfloating = 1;
 		}
 
-		if (r->scroller_proportion > 0.0f) {
-			c->iscustom_scroller_proportion = 1;
-		}
-
-		if (r->scroller_proportion_single > 0.0f) {
-			c->iscustom_scroller_proportion_single = 1;
-		}
-
-		
+	
 
 		if (r->width > 1)
 			c->float_geom.width = r->width;
@@ -1415,8 +1249,7 @@ void apply_window_snap(Client *c) {
 	 
 
 
-	if (!c->isfloating || !config.enable_floating_snap ||
-		workspace_overview_is_active_on(c->mon))
+	if (!c->isfloating || !config.enable_floating_snap)
 		return;
 
 	wl_list_for_each(tc, &server.clients, link) {
@@ -1537,16 +1370,11 @@ void init_client_properties(Client *c) {
 	c->tab_prev = NULL;
 	c->tab_next = NULL;
 	c->tag_visible = false;
-	c->wsov_hidden = false;
 	c->snapshot_temp_visible = false;
 	c->is_surface_hidden = false;
-	c->grid_col_per = 1.0f;
-	c->grid_row_per = 1.0f;
-	c->jump_label_node = NULL;
 	c->group_bar = NULL;
 	c->tab_bar = NULL;
 	c->dim_node = NULL;
-	c->overview_scene_surface = NULL;
 	c->drop_direction = UNDIR;
 	c->enable_drop_area_draw = false;
 	c->isfocusing = false;
@@ -1560,9 +1388,6 @@ void init_client_properties(Client *c) {
 	c->isterm = 0;
 	c->no_blur = 0;
 	c->tearing_hint = 0;
-	c->overview_isfullscreenbak = 0;
-	c->overview_ismaximizescreenbak = 0;
-	c->overview_isfloatingbak = 0;
 	c->pid = 0;
 	c->swallowdby = NULL;
 	c->swallowing = NULL;
@@ -1582,10 +1407,8 @@ void init_client_properties(Client *c) {
 	c->isnamedscratchpad = 0;
 	c->need_float_size_reduce = 0;
 	c->is_clip_to_hide = 0;
-	c->is_restoring_from_ov = 0;
 	c->isurgent = 0;
 	c->need_output_flush = 0;
-	c->scroller_proportion = config.scroller_default_proportion;
 	c->is_pending_open_animation = true;
 	c->drag_to_tile = false;
 	c->scratchpad_switching_mon = false;
@@ -1605,8 +1428,6 @@ void init_client_properties(Client *c) {
 	c->ignore_minimize = 1;
 	c->iscustomsize = 0;
 	c->iscustompos = 0;
-	c->iscustom_scroller_proportion = 0;
-	c->iscustom_scroller_proportion_single = 0;
 	c->master_mfact_per = 0.0f;
 	c->master_inner_per = 0.0f;
 	c->stack_inner_per = 0.0f;
@@ -1625,23 +1446,12 @@ void init_client_properties(Client *c) {
 	c->vrr_only_fullscreen = 0;
 	 
 
-	overview_destroy_card(c);
-	c->ov_card_tree = NULL;
-	wl_list_init(&c->ov_card_surfaces);
-	client_drag_card_cancel(c);
-	c->drag_card_tree = NULL;
-	c->drag_card_effects = NULL;
-	memset(&c->drag_card_geom, 0, sizeof(c->drag_card_geom));
-	memset(&c->drag_card_source_geom, 0, sizeof(c->drag_card_source_geom));
-	wl_list_init(&c->drag_card_surfaces);
 	c->force_render = 0;
 	c->activation_bypass = 0;
-	c->scroller_proportion_single = 0.0f;
 	c->float_geom.width = 0;
 	c->float_geom.height = 0;
 	c->float_geom.x = 0;
 	c->float_geom.y = 0;
-	c->scroller_stack_proportion = 0.0f;
 	memset(c->oldmonname, 0, sizeof(c->oldmonname));
 	memcpy(c->opacity_animation.initial_border_color, config.bordercolor,
 		   sizeof(c->opacity_animation.initial_border_color));
@@ -1655,44 +1465,21 @@ void init_client_properties(Client *c) {
 	c->opacity_animation.current_opacity = c->unfocused_opacity;
 	c->animation.tagining = false;
 	c->animation.running = false;
-	c->animation.overining = false;
-	c->animation.overview_enter_anim_set = false;
 	c->animation.tagouting = false;
 	c->animation.tagouted = false;
 
 	c->image_capture_tree = NULL;
 	c->image_capture_source = NULL;
 	c->shield = NULL;
-	c->drag_card_shield = NULL;
-	c->overview_card_shield = NULL;
 
 	wl_list_init(&c->link);
 	wl_list_init(&c->flink);
 }
 
 static void client_insert_tiling_order(Client *c) {
-	Client *at_client = NULL;
-
-	if (config.new_is_master && server.selected_monitor &&
-		!is_scroller_layout(server.selected_monitor))
+	if (config.new_is_master && server.selected_monitor)
 		wl_list_insert(&server.clients, &c->link);
-	else if (server.selected_monitor &&
-			 is_scroller_layout(server.selected_monitor) &&
-			 server.selected_monitor->visible_scroll_tiling_clients > 0) {
-		if (server.selected_monitor->sel &&
-			ISSCROLLTILED(server.selected_monitor->sel) &&
-			VISIBLEON(server.selected_monitor->sel, server.selected_monitor)) {
-			at_client =
-				scroll_get_stack_tail_client(server.selected_monitor->sel);
-		} else {
-			at_client = center_tiled_select(server.selected_monitor);
-		}
-
-		if (at_client)
-			wl_list_insert(&at_client->link, &c->link);
-		else
-			wl_list_insert(server.clients.prev, &c->link);
-	} else
+	else
 		wl_list_insert(server.clients.prev, &c->link);
 }
 
@@ -1709,7 +1496,7 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 	wlr_scene_node_set_enabled(&c->scene->node, false);
 	c->scene_surface = wlr_scene_xdg_surface_create(c->scene, c->surface.xdg);
 	c->surface_clip = (struct wlr_box){0};
-	mango_scene_node_set(&c->scene->node, c->type, c);
+	melonwc_scene_node_set(&c->scene->node, c->type, c);
 
 	client_get_geometry(c, &c->geom);
 
@@ -1719,7 +1506,6 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 	c->geom.width += 2 * c->bw;
 	c->geom.height += 2 * c->bw;
 	c->float_geom = c->geom;
-	c->overview_backup_geom = c->geom;
 
 	struct wayland_string appid, title;
 	struct wlr_ext_foreign_toplevel_handle_v1_state foreign_toplevel_state = {
@@ -1747,7 +1533,6 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 
 	client_add_group_bar(c);
 	client_add_tab_bar(c);
-	client_add_jump_label_node(c);
 	client_add_dim_node(c);
 
 	c->droparea = wlr_scene_rect_create(c->scene, 0, 0, (float[4]){0});
@@ -1800,14 +1585,8 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 	
 	client_update_border_color(c);
 
-	if (c->mon && c->mon->isoverview) {
-		overview_backup_surface(c);
-	}
-
-	
 	c->is_pending_open_animation = true;
 	resize(c, c->geom, (ResizeOpts){.interact = 0});
-	workspace_overview_client_added(c);
 	printstatus(IPC_WATCH_ARRANGGE);
 }
 
@@ -1822,10 +1601,7 @@ void handle_client_commit(struct wl_listener *listener, void *data) {
 	Client *c = wl_container_of(listener, c, commit);
 	struct wlr_box *new_geo;
 
-	if (c->mon && c->mon->is_ws_overview)
-		workspace_overview_client_commit(c);
-
-	 
+ 
 
 
 	if (c->surface.xdg->initial_commit) {
@@ -1901,25 +1677,11 @@ static void client_tag_states_update(Client *old, Client *new, bool replace) {
 	if (replace && (!new || old == new))
 		return;
 	bool tab_changed = false;
-	bool scroller_changed = false;
 	Monitor *m;
 	wl_list_for_each(m, &server.monitors, link) {
 		if (!m->pertag)
 			continue;
 		for (uint32_t tag = 0; tag < PERTAG_SLOTS; tag++) {
-			if (m->pertag->scroller_state[tag]) {
-				if (replace)
-					scroller_changed |=
-						scroller_replace_client_in_tag(m, tag, old, new);
-				else
-					scroller_remove_client_in_tag(m, tag, old);
-			}
-			if (m->pertag->dwindle_root[tag]) {
-				if (replace)
-					dwindle_replace_client_in_tag(m, tag, old, new);
-				else
-					dwindle_remove_client_in_tag(m, tag, old);
-			}
 			if (m->pertag->tag_ratio_state[tag]) {
 				if (replace)
 					tag_ratio_state_replace_client_in_tag(m, tag, old, new);
@@ -1934,8 +1696,6 @@ static void client_tag_states_update(Client *old, Client *new, bool replace) {
 			}
 		}
 	}
-	if (replace && scroller_changed && old->mon)
-		scroller_sync_current(old->mon);
 	if (tab_changed && old->mon)
 		tab_sync_current(old->mon);
 }
@@ -1957,23 +1717,9 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 	Client *nextfocus = NULL;
 	 
 
-	bool wsov_active_workspace_emptied =
-		unmapped_mon && unmapped_mon->is_ws_overview &&
-		workspace_overview_active_workspace_will_empty(c);
+	(void)unmapped_mon;
 	c->iskilling = 1;
-	client_drag_card_cancel(c);
 	switcher_remove_client(c);
-	struct ScrollerStackNode *target_node =
-		c->mon ? find_scroller_node(
-					 c->mon->pertag->scroller_state[get_client_tag_idx(c)], c)
-			   : NULL;
-
-	Client *prev_stack_client = target_node && target_node->prev_in_stack
-									? target_node->prev_in_stack->client
-									: NULL;
-	Client *next_stack_client = target_node && target_node->next_in_stack
-									? target_node->next_in_stack->client
-									: NULL;
 
 	if (config.animations && !client_is_parked(c) && !c->is_clip_to_hide &&
 		!c->isminimized && (!c->mon || VISIBLEON(c, c->mon)))
@@ -1995,7 +1741,6 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 	}
 	if (!replaced)
 		client_tag_states_remove(c);
-	workspace_overview_client_removed(c);
 
 	if (c == server.grab_client) {
 		server.cursor_mode = CurNormal;
@@ -2025,26 +1770,10 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 	}
 
 	if (c->mon && c->mon == server.selected_monitor) {
-		if (next_stack_client && next_stack_client != c && !c->swallowing) {
-			nextfocus = next_stack_client;
-		} else if (prev_stack_client && prev_stack_client != c &&
-				   !c->swallowing) {
-			nextfocus = prev_stack_client;
-		} else {
-			nextfocus = client_focus_top(server.selected_monitor);
-		}
-
-		if (nextfocus && !VISIBLEON(nextfocus, server.selected_monitor)) {
-			nextfocus = client_focus_top(server.selected_monitor);
-		}
+		nextfocus = client_focus_top(server.selected_monitor);
 
 		if (nextfocus) {
 			client_focus(nextfocus, 1);
-		}
-
-		if (!nextfocus && server.selected_monitor->isoverview) {
-			Arg arg = {0};
-			toggle_overview(&arg);
 		}
 	}
 
@@ -2081,16 +1810,11 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 		c->swallowdby = NULL;
 	}
 
-	if (c->jump_label_node) {
-		mango_jump_label_node_destroy(c->jump_label_node);
-		c->jump_label_node = NULL;
-	}
-
 	client_remove_group_bar(c);
 	client_remove_tab_bar(c);
 
 	if (c->dim_node) {
-		mango_dim_node_destroy(c->dim_node);
+		melonwc_dim_node_destroy(c->dim_node);
 		c->dim_node = NULL;
 	}
 
@@ -2104,10 +1828,7 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 	init_client_properties(c);
 
 	wlr_scene_node_destroy(&c->scene->node);
-	 
 
-	workspace_overview_client_unmapped(c, unmapped_mon,
-									   wsov_active_workspace_emptied);
 	printstatus(IPC_WATCH_ARRANGGE);
 	pointer_process_motion(0, NULL, 0, 0, 0, 0);
 }
@@ -2115,7 +1836,6 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 void handle_client_destroy(struct wl_listener *listener, void *data) {
 	 
 	Client *c = wl_container_of(listener, c, destroy);
-	client_drag_card_cancel(c);
 	wl_list_remove(&c->destroy.link);
 	wl_list_remove(&c->set_title.link);
 	wl_list_remove(&c->fullscreen.link);
@@ -2136,7 +1856,6 @@ void handle_client_destroy(struct wl_listener *listener, void *data) {
 		wl_list_remove(&c->set_decoration_mode.link);
 	}
 	switcher_remove_client(c);
-	workspace_overview_client_removed(c);
 	pointer_client_destroyed(c);
 	client_tag_states_remove(c);
 	free(c);
@@ -2198,7 +1917,6 @@ void handle_client_set_title(struct wl_listener *listener, void *data) {
 	client_update_group_bar_title(c);
 	client_update_tab_bar_title(c);
 	title_message_bar_update_title(c);
-	workspace_overview_client_title_changed(c);
 
 	struct wayland_string wayland_title;
 	const char *clamped_title = wayland_string_set(&wayland_title, title);
@@ -2306,8 +2024,7 @@ void client_set_opacity(Client *c, double opacity) {
 }
 
 void client_ensure_constraint(Client *c) {
-	if (!c || !client_surface(c) ||
-		mango_overview_blocks_client_input_on(c->mon)) {
+	if (!c || !client_surface(c)) {
 		return;
 	}
 	struct wlr_pointer_constraint_v1 *constraint;
@@ -2395,9 +2112,7 @@ void client_focus(Client *c, int32_t lift) {
 			TAGMATCH(server.selected_monitor->prevsel,
 					 server.selected_monitor) &&
 			TAGMATCH(c, server.selected_monitor) && !c->isfloating &&
-			(is_scroller_layout(server.selected_monitor) ||
-			 is_monocle_layout(server.selected_monitor) || c->tab_prev ||
-			 c->tab_next)) {
+			(c->tab_prev || c->tab_next)) {
 			arrange(server.selected_monitor, false, false);
 		}
 
@@ -2458,8 +2173,8 @@ void client_focus(Client *c, int32_t lift) {
 		}
 
 		
-		mango_im_relay_set_focus(server.input_method_relay, NULL);
-		mango_seat_keyboard_notify_clear_focus(server.seat);
+		melonwc_im_relay_set_focus(server.input_method_relay, NULL);
+		melonwc_seat_keyboard_notify_clear_focus(server.seat);
 		check_vrr_enable(c);
 		if (server.active_constraint) {
 			pointer_constrain_cursor(NULL);
@@ -2474,7 +2189,7 @@ void client_focus(Client *c, int32_t lift) {
 	
 	
 	
-	mango_im_relay_set_focus(server.input_method_relay, client_surface(c));
+	melonwc_im_relay_set_focus(server.input_method_relay, client_surface(c));
 
 	 
 	client_notify_enter(client_surface(c), wlr_seat_get_keyboard(server.seat));
@@ -2532,11 +2247,9 @@ void client_view_on_monitor(const Arg *arg, bool want_animation, Monitor *m,
 							bool changefocus) {
 	uint32_t i, tmptag;
 
-	if (!m || (arg->ui != (~0 & TAGMASK) && m->isoverview)) {
+	if (!m) {
 		return;
 	}
-	if (m->is_ws_overview && arg->ui != UINT32_MAX && (arg->ui & TAG0_MASK))
-		return;
 
 	if (arg->ui == 0) {
 		return;
@@ -2609,13 +2322,10 @@ void client_switch_view(const Arg *arg, bool want_animation) {
 }
 
 void tag_client(const Arg *arg, Client *target_client) {
-	bool tags_changed = false;
 	if (target_client && (arg->ui & (TAGMASK | TAG0_MASK))) {
 
-		uint32_t old_tags = target_client->tags;
 		target_client->tags =
 			(arg->ui & TAG0_MASK) ? TAG0_MASK : (arg->ui & TAGMASK);
-		tags_changed = old_tags != target_client->tags;
 		client_reparent_group(target_client);
 		clear_fullscreen_for_incoming_tiled_client(target_client);
 		if (arg->ui & TAG0_MASK) {
@@ -2628,8 +2338,6 @@ void tag_client(const Arg *arg, Client *target_client) {
 	}
 
 	client_focus(target_client, 1);
-	if (tags_changed)
-		workspace_overview_client_tags_changed(target_client);
 	printstatus(IPC_WATCH_ARRANGGE);
 }
 
@@ -2766,8 +2474,6 @@ void view_insert_shift_tags(Monitor *m, uint32_t target) {
 
 	m->tagset[m->seltags] = tag_remap_mask(m->tagset[m->seltags], map);
 	m->tagset[m->seltags ^ 1] = tag_remap_mask(m->tagset[m->seltags ^ 1], map);
-	m->ovbk_current_tagset = tag_remap_mask(m->ovbk_current_tagset, map);
-	m->ovbk_prev_tagset = tag_remap_mask(m->ovbk_prev_tagset, map);
 
 	if (m->pertag->curtag <= (uint32_t)config.tag_num && map[m->pertag->curtag])
 		m->pertag->curtag = map[m->pertag->curtag];
@@ -2801,9 +2507,7 @@ void client_set_floating(Client *c, int32_t floating, bool want_animation) {
 		}
 
 		client_pending_maximized_state(c, 0);
-		exit_scroller_stack(c);
 
-		
 		if (!c->iscustompos)
 			target_box = client_center_geometry(c, c->mon, target_box, 0, 0);
 		else
@@ -2875,9 +2579,6 @@ void client_set_fullscreen(
 		c == server.grab_client)
 		return;
 
-	if (c->mon->isoverview)
-		return;
-
 	c->isfullscreen = fullscreen;
 
 	client_notify_fullscreen(c, fullscreen);
@@ -2890,13 +2591,10 @@ void client_set_fullscreen(
 		}
 
 		client_pending_maximized_state(c, 0);
-
-		exit_scroller_stack(c);
 		c->isfakefullscreen = 0;
 
 		c->bw = 0;
-		if (!is_scroller_layout(c->mon) || c->isfloating)
-			resize(c, c->mon->m, (ResizeOpts){.interact = 1});
+		resize(c, c->mon->m, (ResizeOpts){.interact = 1});
 
 	} else {
 		c->bw = c->no_border ? 0 : config.borderpx;
@@ -2912,7 +2610,6 @@ void client_set_fullscreen(
 
 	if (rearrange)
 		arrange(c->mon, false, false);
-	workspace_overview_client_stack_changed(c);
 }
 
 void client_set_fake_fullscreen(Client *c, int32_t fakefullscreen) {
@@ -2927,13 +2624,9 @@ void client_set_fake_fullscreen(Client *c, int32_t fakefullscreen) {
 }
 
 static void maximize_screen_gaps(Client *c, int32_t *gappoh, int32_t *gappov) {
+	(void)c;
 	*gappoh = config.gappoh;
 	*gappov = config.gappov;
-	if (config.monocle_no_gap && c->mon && !c->mon->isoverview &&
-		is_monocle_layout(c->mon)) {
-		*gappoh = 0;
-		*gappov = 0;
-	}
 }
 
 void client_set_maximize_screen(Client *c, int32_t maximizescreen,
@@ -2944,9 +2637,6 @@ void client_set_maximize_screen(Client *c, int32_t maximizescreen,
 		c == server.grab_client)
 		return;
 
-	if (c->mon->isoverview)
-		return;
-
 	client_pending_maximized_state(c, maximizescreen);
 
 	if (maximizescreen) {
@@ -2955,8 +2645,6 @@ void client_set_maximize_screen(Client *c, int32_t maximizescreen,
 			client_pending_fullscreen_state(c, 0);
 			client_notify_fullscreen(c, 0);
 		}
-
-		exit_scroller_stack(c);
 
 		maximize_screen_gaps(c, &gappoh, &gappov);
 
@@ -2970,8 +2658,7 @@ void client_set_maximize_screen(Client *c, int32_t maximizescreen,
 			maximizescreen_box.y += config.group_bar_height;
 		}
 
-		if (!is_scroller_layout(c->mon) || c->isfloating)
-			resize(c, maximizescreen_box, (ResizeOpts){.interact = 0});
+		resize(c, maximizescreen_box, (ResizeOpts){.interact = 0});
 	} else {
 		c->bw = c->no_border ? 0 : config.borderpx;
 		if (c->isfloating)
@@ -2996,7 +2683,7 @@ void reset_maximizescreen_size(Client *c) {
 
 	 
 
-	if (!c || !c->mon || is_scroller_layout(c->mon))
+	if (!c || !c->mon)
 		return;
 
 	maximize_screen_gaps(c, &gappoh, &gappov);
@@ -3071,24 +2758,6 @@ void unminimize(Client *c) {
 	}
 }
 
-void exit_scroller_stack(Client *c) {
-	if (!c || !c->mon)
-		return;
-
-	uint32_t tag = get_client_tag_idx(c);
-	struct TagScrollerState *st = c->mon->pertag->scroller_state[tag];
-	if (st) {
-		struct ScrollerStackNode *n = find_scroller_node(st, c);
-		if (n) {
-			c->scroller_proportion = n->scroller_proportion;
-			c->scroller_proportion_single = n->scroller_proportion_single;
-			c->scroller_stack_proportion = n->scroller_stack_weight;
-			scroller_node_remove(st, n);
-			return;
-		}
-	}
-}
-
 void clear_fullscreen_and_maximized_state(Monitor *m) {
 	Client *fc = NULL;
 	wl_list_for_each(fc, &server.clients, link) {
@@ -3113,12 +2782,8 @@ void clear_fullscreen_for_incoming_tiled_client(Client *incoming) {
 
  
 void clear_fullscreen_flag(Client *c) {
-	uint32_t id = c->mon->pertag->ltidxs[get_client_tag_idx(c)]->id;
-
-	if (!c->isfloating && (id == SCROLLER || id == VERTICAL_SCROLLER ||
-						   (id == MONOCLE && config.monocle_tab_mode))) {
+	if (!c || !c->mon)
 		return;
-	}
 
 	if (c->isfullscreen) {
 		client_set_fullscreen(c, false, true);
@@ -3276,12 +2941,12 @@ void client_update_border_color(Client *c) {
 
 void client_add_dim_node(Client *c) {
 	c->dim_node =
-		mango_dim_node_create(c->scene_surface, config.dim_unfocused_color);
+		melonwc_dim_node_create(c->scene_surface, config.dim_unfocused_color);
 	if (!c->dim_node) {
 		return;
 	}
 
-	mango_dim_node_set_enabled(c->dim_node, false);
+	melonwc_dim_node_set_enabled(c->dim_node, false);
 }
 
 void client_exchange(Client *c1, Client *c2) {
@@ -3292,19 +2957,6 @@ void client_exchange(Client *c1, Client *c2) {
 
 	Monitor *m1 = c1->mon;
 	Monitor *m2 = c2->mon;
-	const Layout *layout1 = m1->pertag->ltidxs[get_client_tag_idx(c1)];
-	const Layout *layout2 = m2->pertag->ltidxs[get_client_tag_idx(c2)];
-
-	if (layout1->id == SCROLLER || layout2->id == SCROLLER ||
-		layout1->id == VERTICAL_SCROLLER || layout2->id == VERTICAL_SCROLLER) {
-		exchange_two_scroller_clients(c1, c2);
-		return;
-	}
-
-	if (layout1->id == DWINDLE && layout2->id == DWINDLE) {
-		dwindle_swap_clients(c1, c2);
-		return;
-	}
 
 	client_swap_layout_properties(c1, c2);
 
@@ -3351,7 +3003,6 @@ void client_unpark(Client *c, Client *anchor) {
 
 void client_replace(Client *c, Client *w, bool is_group_change_member,
 					bool is_swallow) {
-	workspace_overview_client_replaced(w, c);
 	pointer_client_replaced(w, c);
 
 	c->bw = w->bw;
@@ -3367,16 +3018,9 @@ void client_replace(Client *c, Client *w, bool is_group_change_member,
 	c->stack_size_weight = w->stack_size_weight;
 	c->master_size_weight = w->master_size_weight;
 	c->master_mfact_per = w->master_mfact_per;
-	c->grid_col_per = w->grid_col_per;
-	c->grid_row_per = w->grid_row_per;
-	c->grid_col_idx = w->grid_col_idx;
-	c->grid_row_idx = w->grid_row_idx;
-	c->scroller_proportion = w->scroller_proportion;
 	c->isglobal = w->isglobal;
 	c->isoverlay = w->isoverlay;
-	c->overview_backup_geom = w->overview_backup_geom;
 	c->animation.current = w->animation.current;
-	c->scroller_stack_proportion = w->scroller_stack_proportion;
 	c->drag_to_tile = w->drag_to_tile;
 	c->drag_tile_float_backup_geom = w->drag_tile_float_backup_geom;
 	client_tag_states_replace(w, c);
@@ -3386,28 +3030,16 @@ void client_replace(Client *c, Client *w, bool is_group_change_member,
 	}
 
 	client_unpark(c, w);
-	mango_bar_decoration_set_focus(c->group_bar,
+	melonwc_bar_decoration_set_focus(c->group_bar,
 								   server.selected_monitor &&
 									   c == server.selected_monitor->sel);
 
 	 
-	overview_destroy_card(w);
-	if (w->overview_scene_surface) {
-		w->overview_scene_surface = NULL;
-	}
-
-	if (c->mon && c->mon->isoverview) {
-		overview_backup_surface(c);
-	}
-
 	if (w->group_bar && !is_group_change_member) {
 		wlr_scene_node_set_enabled(&w->group_bar->scene->node, false);
 	}
 
-	wlr_scene_node_set_enabled(&w->jump_label_node->scene->node, false);
-
 	c->tag_visible = w->tag_visible;
-	c->wsov_hidden = w->wsov_hidden;
 	w->tag_visible = false;
 	client_update_visibility(w);
 	client_update_visibility(c);
@@ -3499,31 +3131,11 @@ void client_move_to_monitor(Client *c, Client *target, int32_t dir) {
 		monitor_move_direction(src_mon, dst_mon) != dir)
 		return;
 
-	const Layout *layout = dst_mon->pertag->ltidxs[get_mon_curtag(dst_mon)];
-
-	if (layout->id == DWINDLE) {
-		dwindle_move_next_to(c, target, config.dwindle_split_ratio, dir);
-		return;
-	}
-
 	bool insert_before = (dir == RIGHT || dir == UP);
 
 	client_reassign_monitor(c, dst_mon);
 
-	if (layout->id == SCROLLER || layout->id == VERTICAL_SCROLLER) {
-		bool along_axis = (layout->id == VERTICAL_SCROLLER)
-							  ? (dir == UP || dir == DOWN)
-							  : (dir == LEFT || dir == RIGHT);
-		if (!along_axis) {
-			scroller_insert_stack(c, target, insert_before);
-		} else if (insert_before) {
-			Client *head = scroll_get_stack_head_client(target);
-			wl_list_safe_reinsert_prev(&head->link, &c->link);
-		} else {
-			Client *tail = scroll_get_stack_tail_client(target);
-			wl_list_safe_reinsert_next(&tail->link, &c->link);
-		}
-	} else if (insert_before) {
+	if (insert_before) {
 		wl_list_safe_reinsert_prev(&target->link, &c->link);
 	} else {
 		wl_list_safe_reinsert_next(&target->link, &c->link);
@@ -3543,8 +3155,8 @@ void client_update_oldmonname_record(Client *c, Monitor *m) {
 
 void client_set_bounds(Client *c, struct wlr_box *bbox) {
 	 
-	c->geom.width = MANGO_MAX(1 + 2 * (int32_t)c->bw, c->geom.width);
-	c->geom.height = MANGO_MAX(1 + 2 * (int32_t)c->bw, c->geom.height);
+	c->geom.width = MELONWC_MAX(1 + 2 * (int32_t)c->bw, c->geom.width);
+	c->geom.height = MELONWC_MAX(1 + 2 * (int32_t)c->bw, c->geom.height);
 
 	if (c->geom.x >= bbox->x + bbox->width)
 		c->geom.x = bbox->x + bbox->width - c->geom.width;
@@ -3557,23 +3169,6 @@ void client_set_bounds(Client *c, struct wlr_box *bbox) {
 }
 
 void client_swap_layout_properties(Client *c1, Client *c2) {
-	
-	double grid_col_per = c1->grid_col_per;
-	double grid_row_per = c1->grid_row_per;
-	int32_t grid_col_idx = c1->grid_col_idx;
-	int32_t grid_row_idx = c1->grid_row_idx;
-
-	c1->grid_col_per = c2->grid_col_per;
-	c1->grid_row_per = c2->grid_row_per;
-	c1->grid_col_idx = c2->grid_col_idx;
-	c1->grid_row_idx = c2->grid_row_idx;
-
-	c2->grid_col_per = grid_col_per;
-	c2->grid_row_per = grid_row_per;
-	c2->grid_col_idx = grid_col_idx;
-	c2->grid_row_idx = grid_row_idx;
-
-	
 	double master_inner_per = c1->master_inner_per;
 	double master_mfact_per = c1->master_mfact_per;
 	double stack_inner_per = c1->stack_inner_per;
@@ -3623,19 +3218,18 @@ void client_tile_resize(Client *c, struct wlr_box geo, int32_t interact) {
 	if (!ISFAKETILED(c) || !c->mon)
 		return;
 
-	if (!c->mon->isoverview && !c->isfullscreen && client_wants_group_bar(c)) {
+	if (!c->isfullscreen && client_wants_group_bar(c)) {
 		geo.y = geo.y + config.group_bar_height;
 		geo.height -= config.group_bar_height;
 	}
 
-	if (!c->mon->isoverview && !c->isfullscreen && config.tab_bar_height > 0 &&
+	if (!c->isfullscreen && config.tab_bar_height > 0 &&
 		(c->tab_prev || c->tab_next)) {
 		geo.y = geo.y + (int32_t)config.tab_bar_height;
 		geo.height -= (int32_t)config.tab_bar_height;
 	}
 
-	if ((!c->isfullscreen && !c->ismaximizescreen) ||
-		is_scroller_layout(c->mon)) {
+	if (!c->isfullscreen && !c->ismaximizescreen) {
 		resize(c, geo, (ResizeOpts){.interact = interact});
 	}
 }
@@ -3653,12 +3247,6 @@ bool client_should_visible(Client *c) {
 	if (!c || !c->scene)
 		return false;
 
-	if (c->wsov_hidden)
-		return false;
-
-	if (c->drag_card_tree)
-		return false;
-
 	if (c->snapshot_temp_visible)
 		return true;
 
@@ -3667,12 +3255,6 @@ bool client_should_visible(Client *c) {
 
 	if (c->is_clip_to_hide)
 		return false;
-
-	if (c->ov_card_tree)
-		return true;
-
-	if (c->mon && c->mon->isoverview && c->overview_scene_surface)
-		return true;
 
 	if (c->is_tab_hidden)
 		return false;
@@ -3697,17 +3279,13 @@ bool client_should_visible(Client *c) {
 
 
 static void client_update_input_penetration(Client *c) {
-	mango_scene_node_set_ignore_hit(&c->scene->node, c->animation.tagouting);
+	melonwc_scene_node_set_ignore_hit(&c->scene->node, c->animation.tagouting);
 	tab_update_input_penetration(c);
 }
 
 void client_update_visibility(Client *c) {
 	if (!c || !c->scene)
 		return;
-
-	if (c->wsov_hidden && c->mon && !c->mon->is_ws_overview &&
-		!workspace_overview_is_closing_on(c->mon))
-		c->wsov_hidden = false;
 
 	client_update_input_penetration(c);
 
@@ -3716,8 +3294,7 @@ void client_update_visibility(Client *c) {
 	if (c->scene->node.enabled != show)
 		wlr_scene_node_set_enabled(&c->scene->node, show);
 
-	bool surface_show =
-		!c->is_surface_hidden && !c->ov_card_tree && !c->overview_scene_surface;
+	bool surface_show = !c->is_surface_hidden;
 
 	if (c->scene_surface && c->scene_surface->node.enabled != surface_show)
 		wlr_scene_node_set_enabled(&c->scene_surface->node, surface_show);
@@ -3728,21 +3305,6 @@ void client_pending_force_kill(Client *c) {
 		return;
 	kill(c->pid, SIGKILL);
 }
-
-void client_add_jump_label_node(Client *c) {
-	c->jump_label_node =
-		mango_jump_label_node_create(c->scene, config.jumplabeldata);
-	if (!c->jump_label_node)
-		return;
-	 
-	if (c->ov_card_tree)
-		wlr_scene_node_raise_to_top(&c->jump_label_node->scene->node);
-	else
-		wlr_scene_node_lower_to_bottom(&c->jump_label_node->scene->node);
-	wlr_scene_node_set_enabled(&c->jump_label_node->scene->node, false);
-}
-
-
 
 uint32_t client_target_layer(Client *c) {
 	bool special_overlay = (c->tags & TAG0_MASK);
@@ -3805,13 +3367,13 @@ void client_add_group_bar(Client *c) {
 
 	uint32_t layer = client_target_layer(c);
 
-	c->group_bar = mango_bar_decoration_create(
+	c->group_bar = melonwc_bar_decoration_create(
 		c, GroupBar, false, server.layers[layer], config.groupbardata, 0, 0);
 	if (!c->group_bar)
 		return;
 	wlr_scene_node_lower_to_bottom(&c->group_bar->scene->node);
 	wlr_scene_node_set_enabled(&c->group_bar->scene->node, false);
-	mango_bar_decoration_set_close_color(c->group_bar,
+	melonwc_bar_decoration_set_close_color(c->group_bar,
 										 config.group_bar_button_color);
 	client_update_group_bar_title(c);
 }
@@ -3819,7 +3381,7 @@ void client_add_group_bar(Client *c) {
 void client_update_group_bar_title(Client *c) {
 	if (!c || !c->group_bar)
 		return;
-	mango_bar_decoration_update(c->group_bar, client_get_title(c),
+	melonwc_bar_decoration_update(c->group_bar, client_get_title(c),
 								c->mon ? c->mon->wlr_output->scale
 								: server.selected_monitor
 									? server.selected_monitor->wlr_output->scale
@@ -3829,8 +3391,8 @@ void client_update_group_bar_title(Client *c) {
 void client_set_group_bar_config(Client *c) {
 	if (!c || !c->group_bar)
 		return;
-	mango_bar_decoration_apply_config(c->group_bar, &config.groupbardata);
-	mango_bar_decoration_set_close_color(c->group_bar,
+	melonwc_bar_decoration_apply_config(c->group_bar, &config.groupbardata);
+	melonwc_bar_decoration_set_close_color(c->group_bar,
 										 config.group_bar_button_color);
 }
 
@@ -3843,7 +3405,7 @@ void client_remove_group_bar(Client *c) {
 		server.group_bar_drag_client = NULL;
 		server.group_bar_drag_pending = false;
 	}
-	mango_bar_decoration_destroy(c->group_bar);
+	melonwc_bar_decoration_destroy(c->group_bar);
 	c->group_bar = NULL;
 }
 
@@ -3857,16 +3419,13 @@ bool client_group_swap_focus(Client *c) {
 	if (!cur_focusing || !cur_focusing->mon)
 		return false;
 
-	if (cur_focusing->mon->isoverview)
-		return false;
-
 	cur_focusing->is_group_focus = false;
 	c->mon = cur_focusing->mon;
 	client_replace(c, cur_focusing, true, false);
-	mango_bar_decoration_set_focus(cur_focusing->group_bar, false);
+	melonwc_bar_decoration_set_focus(cur_focusing->group_bar, false);
 
 	c->is_group_focus = true;
-	mango_bar_decoration_set_focus(c->group_bar, true);
+	melonwc_bar_decoration_set_focus(c->group_bar, true);
 
 	client_reparent_group(c);
 
@@ -3889,9 +3448,8 @@ void client_check_tab_node_visible(Client *c) {
 
 	Client *cur = client_group_head(c);
 	while (cur) {
-		bool show = !c->mon->isoverview && cur->group_bar &&
-					client_wants_group_bar(cur) && TAGMATCH(c, c->mon) &&
-					ISNORMAL(c) && !c->isfullscreen;
+		bool show = cur->group_bar && client_wants_group_bar(cur) &&
+					TAGMATCH(c, c->mon) && ISNORMAL(c) && !c->isfullscreen;
 		if (!cur->group_bar) {
 			cur = cur->group_next;
 			continue;
@@ -3903,9 +3461,9 @@ void client_check_tab_node_visible(Client *c) {
 
 
 		wlr_scene_node_set_enabled(&cur->group_bar->scene->node, show);
-		mango_scene_node_set_ignore_hit(&cur->group_bar->scene->node, !show);
-		mango_bar_decoration_set_focus(cur->group_bar, show && focused);
-		mango_bar_decoration_set_close(cur->group_bar, show_close,
+		melonwc_scene_node_set_ignore_hit(&cur->group_bar->scene->node, !show);
+		melonwc_bar_decoration_set_focus(cur->group_bar, show && focused);
+		melonwc_bar_decoration_set_close(cur->group_bar, show_close,
 									   config.group_bar_button_size,
 									   config.group_bar_button_margin);
 		cur = cur->group_next;
@@ -3948,7 +3506,7 @@ void client_reparent_group(Client *c) {
 	}
 }
 
-void client_handle_decorate_click(MangoBarDecoration *bar) {
+void client_handle_decorate_click(MelonwcBarDecoration *bar) {
 
 	if (!bar || !bar->node_data)
 		return;
@@ -3974,8 +3532,6 @@ void client_set_group_mon(Client *c, Monitor *m) {
 void client_set_group_config(Client *c) {
 	Client *cur = client_group_head(c);
 	while (cur) {
-		mango_jump_label_node_apply_config(cur->jump_label_node,
-										   &config.jumplabeldata);
 		client_set_drop_area_color(cur);
 		wlr_scene_rect_set_color(cur->splitindicator[0], config.splitcolor);
 		wlr_scene_rect_set_color(cur->splitindicator[1], config.splitcolor);
@@ -4071,7 +3627,7 @@ void client_group_replace(Client *old, Client *new) {
 	client_group_mark_dirty(new);
 }
 
-void mango_surface_frame_done(struct wlr_surface *surface, int sx, int sy,
+void melonwc_surface_frame_done(struct wlr_surface *surface, int sx, int sy,
 							  void *data) {
 	wlr_surface_send_frame_done(surface, data);
 }
@@ -4085,7 +3641,7 @@ void client_send_frame_done(Client *c, const struct timespec *now) {
 	struct wlr_surface *s = client_surface(c);
 	if (!s)
 		return;
-	wlr_surface_for_each_surface(s, mango_surface_frame_done, (void *)now);
+	wlr_surface_for_each_surface(s, melonwc_surface_frame_done, (void *)now);
 }
 
 bool client_force_render(Client *c) {

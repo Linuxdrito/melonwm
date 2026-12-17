@@ -1,30 +1,30 @@
  
 
 
-#include "mango/animation/common.h"
-#include "mango/common/input-event-codes.h"
-#include "mango/common/log.h"
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/config/parse.h"
-#include "mango/dispatch/bind.h"
-#include "mango/draw/text-node.h"
-#include "mango/ext-protocol/ext-workspace.h"
-#include "mango/ext-protocol/foreign-toplevel.h"
-#include "mango/ext-protocol/hdr.h"
-#include "mango/ext-protocol/tearing.h"
-#include "mango/ext-protocol/text-input.h"
-#include "mango/ext-protocol/xdg-activation.h"
-#include "mango/ext-protocol/xdg-output.h"
-#include "mango/input/device.h"
-#include "mango/input/keyboard.h"
-#include "mango/input/pointer.h"
-#include "mango/input/tablet.h"
-#include "mango/input/trackpad.h"
-#include "mango/ipc/ipc.h"
-#include "mango/layout/arrange.h"
-#include "mango/manage/misc.h"
-#include "mango/manage/monitor.h"
+#include "melonwc/animation/common.h"
+#include "melonwc/common/input-event-codes.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/config/parse.h"
+#include "melonwc/dispatch/bind.h"
+#include "melonwc/draw/text-node.h"
+#include "melonwc/ext-protocol/ext-workspace.h"
+#include "melonwc/ext-protocol/foreign-toplevel.h"
+#include "melonwc/ext-protocol/hdr.h"
+#include "melonwc/ext-protocol/tearing.h"
+#include "melonwc/ext-protocol/text-input.h"
+#include "melonwc/ext-protocol/xdg-activation.h"
+#include "melonwc/ext-protocol/xdg-output.h"
+#include "melonwc/input/device.h"
+#include "melonwc/input/keyboard.h"
+#include "melonwc/input/pointer.h"
+#include "melonwc/input/tablet.h"
+#include "melonwc/input/trackpad.h"
+#include "melonwc/ipc/ipc.h"
+#include "melonwc/layout/arrange.h"
+#include "melonwc/manage/misc.h"
+#include "melonwc/manage/monitor.h"
 #include "wlr/util/box.h"
 #include <fcntl.h>
 #include <getopt.h>
@@ -130,14 +130,14 @@ static void restore_nofile_limit(void) {
 	if (original_nofile_rlimit.rlim_cur == 0)
 		return;
 	if (setrlimit(RLIMIT_NOFILE, &original_nofile_rlimit) != 0)
-		mango_error(true, WLR_ERROR,
+		melonwc_error(true, WLR_ERROR,
 					"Failed to restore max open files limit: "
 					"setrlimit(NOFILE) failed");
 }
 
 static void increase_nofile_limit(void) {
 	if (getrlimit(RLIMIT_NOFILE, &original_nofile_rlimit) != 0) {
-		mango_error(true, WLR_ERROR,
+		melonwc_error(true, WLR_ERROR,
 					"Failed to bump max open files limit: "
 					"getrlimit(NOFILE) failed");
 		return;
@@ -146,10 +146,10 @@ static void increase_nofile_limit(void) {
 	struct rlimit new_rlimit = original_nofile_rlimit;
 	new_rlimit.rlim_cur = new_rlimit.rlim_max;
 	if (setrlimit(RLIMIT_NOFILE, &new_rlimit) != 0) {
-		mango_error(true, WLR_ERROR,
+		melonwc_error(true, WLR_ERROR,
 					"Failed to bump max open files limit: "
 					"setrlimit(NOFILE) failed");
-		mango_error(true, WLR_INFO, "Running with %d max open files",
+		melonwc_error(true, WLR_INFO, "Running with %d max open files",
 					(int)original_nofile_rlimit.rlim_cur);
 		return;
 	}
@@ -247,14 +247,14 @@ void cleanup(void) {
 	wlr_backend_destroy(server.backend);
 	 
 
-	mango_im_relay_finish(server.input_method_relay);
+	melonwc_im_relay_finish(server.input_method_relay);
 
 	wl_display_destroy(server.display);
 	 
 
 	wlr_scene_node_destroy(&server.scene->tree.node);
 
-	mango_text_global_finish();
+	melonwc_text_global_finish();
 }
 
 void handle_quit_signal(int32_t signo) { quit(NULL); }
@@ -266,19 +266,19 @@ static char *env_vars[] = {
 	"XDG_SESSION_TYPE",
 	"XCURSOR_THEME",
 	"XCURSOR_SIZE",
-	"MANGO_INSTANCE_SIGNATURE",
+	"MELONWC_INSTANCE_SIGNATURE",
 	NULL,
 };
 
 void set_activation_env() {
 	if (!getenv("DBUS_SESSION_BUS_ADDRESS")) {
-		mango_error(true, WLR_INFO,
+		melonwc_error(true, WLR_INFO,
 					"Not updating dbus execution environment: "
 					"DBUS_SESSION_BUS_ADDRESS not set");
 		return;
 	}
 
-	mango_error(true, WLR_INFO, "Updating dbus execution environment");
+	melonwc_error(true, WLR_INFO, "Updating dbus execution environment");
 
 	char *env_keys = join_strings(env_vars, " ");
 
@@ -286,7 +286,7 @@ void set_activation_env() {
 	const char *arg1 = env_keys;
 	char *cmd1 = string_printf("dbus-update-activation-environment %s", arg1);
 	if (!cmd1) {
-		mango_error(true, WLR_ERROR, "Failed to allocate command string");
+		melonwc_error(true, WLR_ERROR, "Failed to allocate command string");
 		goto cleanup;
 	}
 	spawn(&(Arg){.v = cmd1});
@@ -301,10 +301,10 @@ void set_activation_env() {
 	const char *action = "import-environment";
 	char *cmd2 = string_printf("systemctl --user %s %s; "
 							   "systemctl --user --no-block start "
-							   "mango-session.target",
+							   "melonwc-session.target",
 							   action, env_keys);
 	if (!cmd2) {
-		mango_error(true, WLR_ERROR, "Failed to allocate command string");
+		melonwc_error(true, WLR_ERROR, "Failed to allocate command string");
 		goto cleanup;
 	}
 	spawn_shell(&(Arg){.v = cmd2});
@@ -316,18 +316,18 @@ cleanup:
 
 void unset_activation_env(void) {
 	if (!getenv("DBUS_SESSION_BUS_ADDRESS")) {
-		mango_error(true, WLR_INFO,
+		melonwc_error(true, WLR_INFO,
 					"Not clearing dbus execution environment: "
 					"DBUS_SESSION_BUS_ADDRESS not set");
 		return;
 	}
 
-	mango_error(true, WLR_INFO, "Clearing dbus execution environment");
+	melonwc_error(true, WLR_INFO, "Clearing dbus execution environment");
 
 	char *env_keys = join_strings(env_vars, " ");
 	char *env_unset_keys = join_strings_with_suffix(env_vars, "=", " ");
 	if (!env_keys || !env_unset_keys) {
-		mango_error(true, WLR_ERROR, "Failed to allocate command string");
+		melonwc_error(true, WLR_ERROR, "Failed to allocate command string");
 		goto cleanup;
 	}
 
@@ -338,7 +338,7 @@ void unset_activation_env(void) {
 	char *cmd0 = string_printf(
 		"systemctl --user --no-block stop graphical-session.target");
 	if (!cmd0) {
-		mango_error(true, WLR_ERROR, "Failed to allocate command string");
+		melonwc_error(true, WLR_ERROR, "Failed to allocate command string");
 		goto cleanup;
 	}
 	spawn_shell(&(Arg){.v = cmd0});
@@ -347,7 +347,7 @@ void unset_activation_env(void) {
 	char *cmd1 =
 		string_printf("systemctl --user unset-environment %s", env_keys);
 	if (!cmd1) {
-		mango_error(true, WLR_ERROR, "Failed to allocate command string");
+		melonwc_error(true, WLR_ERROR, "Failed to allocate command string");
 		goto cleanup;
 	}
 	spawn_shell(&(Arg){.v = cmd1});
@@ -356,7 +356,7 @@ void unset_activation_env(void) {
 	char *cmd2 =
 		string_printf("dbus-update-activation-environment %s", env_unset_keys);
 	if (!cmd2) {
-		mango_error(true, WLR_ERROR, "Failed to allocate command string");
+		melonwc_error(true, WLR_ERROR, "Failed to allocate command string");
 		goto cleanup;
 	}
 	spawn_shell(&(Arg){.v = cmd2});
@@ -441,7 +441,7 @@ void run(char *startup_cmd, int readiness_fd) {
 }
 
 void setup(void) {
-	setenv("XDG_CURRENT_DESKTOP", "mango", 1);
+	setenv("XDG_CURRENT_DESKTOP", "melonwc", 1);
 
 	config_init();
 	if (server.cli_debug_log) {
@@ -474,7 +474,7 @@ void setup(void) {
 	server.display = wl_display_create();
 
 	wl_display_set_default_max_buffer_size(server.display, 1024 * 1024);
-	wl_display_set_global_filter(server.display, mango_global_filter, NULL);
+	wl_display_set_global_filter(server.display, melonwc_global_filter, NULL);
 
 	server.event_loop = wl_display_get_event_loop(server.display);
 
@@ -494,7 +494,7 @@ void setup(void) {
 
 	server.headless_backend = wlr_headless_backend_create(server.event_loop);
 	if (!server.headless_backend) {
-		mango_error(true, WLR_ERROR,
+		melonwc_error(true, WLR_ERROR,
 					"Failed to create secondary headless backend");
 	} else {
 		wlr_multi_backend_add(server.backend, server.headless_backend);
@@ -552,7 +552,7 @@ void setup(void) {
 		if (cm) {
 			wlr_scene_set_color_manager_v1(server.scene, cm);
 		} else {
-			mango_error(true, WLR_ERROR, "unable to create color manager");
+			melonwc_error(true, WLR_ERROR, "unable to create color manager");
 		}
 	}
 
@@ -863,7 +863,7 @@ void setup(void) {
 	server.text_input_manager =
 		wlr_text_input_manager_v3_create(server.display);
 
-	server.input_method_relay = mango_im_relay_create();
+	server.input_method_relay = melonwc_im_relay_create();
 
 	server.drm_lease_manager =
 		wlr_drm_lease_v1_manager_create(server.display, server.backend);
@@ -871,9 +871,9 @@ void setup(void) {
 		wl_signal_add(&server.drm_lease_manager->events.request,
 					  &server.drm_lease_request_listener);
 	} else {
-		mango_error(true, WLR_DEBUG,
+		melonwc_error(true, WLR_DEBUG,
 					"Failed to create wlr_drm_lease_device_v1.");
-		mango_error(true, WLR_INFO, "VR will not be available.");
+		melonwc_error(true, WLR_INFO, "VR will not be available.");
 	}
 
 	
@@ -899,7 +899,7 @@ int32_t main(int32_t argc, char *argv[]) {
 		} else if (c == 'd') {
 			server.cli_debug_log = true;
 		} else if (c == 'v') {
-			printf("mango " VERSION "\n");
+			printf("melonwc " VERSION "\n");
 			return EXIT_SUCCESS;
 		} else if (c == 'r') {
 			readiness_fd = atoi(optarg);
@@ -925,10 +925,10 @@ int32_t main(int32_t argc, char *argv[]) {
 	cleanup();
 	return EXIT_SUCCESS;
 usage:
-	printf("Usage: mango [OPTIONS]\n"
+	printf("Usage: melon [OPTIONS]\n"
 		   "\n"
 		   "Options:\n"
-		   "  -v             Show mango version\n"
+		   "  -v             Show melonwc version\n"
 		   "  -d             Enable debug log\n"
 		   "  -s <command>   Execute startup command\n"
 		   "  -r <fdnum>     When WM is ready, write '\\n' to the given file "

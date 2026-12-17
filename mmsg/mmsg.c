@@ -7,7 +7,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#include "mango/common/log.h"
+#include "melonwc/common/log.h"
 
 static void usage(void) {
 	printf("Usage: mmsg <command> [args...]\n\n");
@@ -73,7 +73,7 @@ static void usage(void) {
 	printf("  watch last_open_surface [monitor]        Stream last open "
 		   "surface changes\n\n");
 	printf("Environment:\n");
-	printf("  MANGO_INSTANCE_SIGNATURE  IPC socket path (set by the "
+	printf("  MELONWC_INSTANCE_SIGNATURE  IPC socket path (set by the "
 		   "compositor)\n\n");
 	printf("Run 'mmsg --help', '-h' or 'help' to see this message.\n");
 }
@@ -87,18 +87,18 @@ int main(int argc, char *argv[]) {
 	}
 
 	if (argc < 2) {
-		mango_error(false, WLR_INFO,
+		melonwc_error(false, WLR_INFO,
 					"Usage: mmsg <command> [args...]\n"
 					"  get <type> ...      one-shot request\n"
 					"  watch <type> ...    persistent stream\n");
 		return EXIT_FAILURE;
 	}
 
-	const char *socket_path = getenv("MANGO_INSTANCE_SIGNATURE");
+	const char *socket_path = getenv("MELONWC_INSTANCE_SIGNATURE");
 	if (!socket_path) {
-		mango_error(false, WLR_ERROR,
-					"MANGO_INSTANCE_SIGNATURE is not set. Did you run "
-					"'mmsg' in mango?\n");
+		melonwc_error(false, WLR_ERROR,
+					"MELONWC_INSTANCE_SIGNATURE is not set. Did you run "
+					"'mmsg' in melonwc?\n");
 		return EXIT_FAILURE;
 	}
 
@@ -123,7 +123,7 @@ int main(int argc, char *argv[]) {
 		int n = snprintf(cmd + offset, sizeof(cmd) - offset, "%s%s", argv[i],
 						 (i == argc - 1) ? "" : " ");
 		if (n < 0 || n >= (int)(sizeof(cmd) - offset)) {
-			mango_error(false, WLR_ERROR, "command too long.\n");
+			melonwc_error(false, WLR_ERROR, "command too long.\n");
 			close(sock);
 			return EXIT_FAILURE;
 		}
@@ -132,7 +132,7 @@ int main(int argc, char *argv[]) {
 
 	int n = snprintf(cmd + offset, sizeof(cmd) - offset, "\n");
 	if (n < 0 || n >= (int)(sizeof(cmd) - offset)) {
-		mango_error(false, WLR_ERROR, "command too long to append newline.\n");
+		melonwc_error(false, WLR_ERROR, "command too long to append newline.\n");
 		close(sock);
 		return EXIT_FAILURE;
 	}

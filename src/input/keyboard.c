@@ -1,19 +1,18 @@
-#include "mango/input/keyboard.h"
+#include "melonwc/input/keyboard.h"
 #include "ctype.h"
-#include "mango/common/log.h"
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/dispatch/bind.h"
-#include "mango/ext-protocol/text-input.h"
-#include "mango/input/device.h"
-#include "mango/input/pointer.h"
-#include "mango/input/seat.h"
-#include "mango/ipc/ipc.h"
-#include "mango/manage/client.h"
-#include "mango/manage/misc.h"
-#include "mango/manage/monitor.h"
-#include "mango/switcher/switcher.h"
-#include "mango/workspace_overview/workspace_overview.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/dispatch/bind.h"
+#include "melonwc/ext-protocol/text-input.h"
+#include "melonwc/input/device.h"
+#include "melonwc/input/pointer.h"
+#include "melonwc/input/seat.h"
+#include "melonwc/ipc/ipc.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/manage/misc.h"
+#include "melonwc/manage/monitor.h"
+#include "melonwc/switcher/switcher.h"
 #include <wlr/backend/libinput.h>
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/types/wlr_compositor.h>
@@ -247,10 +246,10 @@ bool keyboard_process_global_keypress(struct wlr_surface *last_surface,
 						(r->id && regex_match(r->id, appid) && r->title &&
 						 regex_match(r->title, title))) {
 						reset = true;
-						mango_seat_keyboard_enter(server.seat,
+						melonwc_seat_keyboard_enter(server.seat,
 												  client_surface(c), keycodes,
 												  0, &keyboard->modifiers);
-						mango_seat_keyboard_send_key(
+						melonwc_seat_keyboard_send_key(
 							server.seat, event->time_msec, event->keycode,
 							event->state);
 						goto done;
@@ -262,7 +261,7 @@ bool keyboard_process_global_keypress(struct wlr_surface *last_surface,
 
 done:
 	if (reset)
-		mango_seat_keyboard_enter(server.seat, last_surface, keycodes, 0,
+		melonwc_seat_keyboard_enter(server.seat, last_surface, keycodes, 0,
 								  &keyboard->modifiers);
 	return reset;
 }
@@ -272,7 +271,7 @@ void handle_keyboard_shortcuts_inhibitor_destroy(struct wl_listener *listener,
 	KeyboardShortcutsInhibitor *inhibitor =
 		wl_container_of(listener, inhibitor, destroy);
 
-	mango_error(true, WLR_DEBUG, "Removing keyboard shortcuts inhibitor");
+	melonwc_error(true, WLR_DEBUG, "Removing keyboard shortcuts inhibitor");
 
 	wl_list_remove(&inhibitor->link);
 	wl_list_remove(&inhibitor->destroy.link);
@@ -301,7 +300,7 @@ void handle_keyboard_shortcuts_inhibit_new_inhibitor(
 		return;
 	}
 
-	mango_error(true, WLR_DEBUG, "Adding keyboard shortcuts inhibitor");
+	melonwc_error(true, WLR_DEBUG, "Adding keyboard shortcuts inhibitor");
 
 	KeyboardShortcutsInhibitor *kbsinhibitor =
 		calloc(1, sizeof(KeyboardShortcutsInhibitor));
@@ -331,7 +330,7 @@ void standalone_keyboard_apply_config(KeyboardGroup *group,
 
 	struct xkb_keymap *keymap = compile_rule_keymap(rule);
 	if (!keymap && rule) {
-		mango_error(false, WLR_ERROR,
+		melonwc_error(false, WLR_ERROR,
 					"Failed to compile devicerule keymap for %s, "
 					"falling back to the global layout",
 					group->keyboard->base.name ? group->keyboard->base.name
@@ -467,7 +466,7 @@ KeyboardGroup *keyboard_group_create(void) {
 	keymap = xkb_keymap_new_from_names(context, &config.xkb_rules,
 									   XKB_KEYMAP_COMPILE_NO_FLAGS);
 	if (!keymap) {
-		mango_error(false, WLR_ERROR,
+		melonwc_error(false, WLR_ERROR,
 					"Failed to compile keymap (layout=\"%s\" variant=\"%s\" "
 					"options=\"%s\"), falling back to the default layout",
 					config.xkb_rules.layout ? config.xkb_rules.layout : "",
@@ -656,23 +655,6 @@ void keyboard_cancel_pending_release_bind(void) {
 	server.last_hold_keycode = 0;
 }
 
-static Client *keyboard_find_jump_client(Monitor *m, uint32_t keycode) {
-	Client *c;
-
-	wl_list_for_each(c, &server.clients, link) {
-		if (c->mon != m)
-			continue;
-
-		if (keycode == c->jump_keycodes.keycode1 ||
-			keycode == c->jump_keycodes.keycode2 ||
-			keycode == c->jump_keycodes.keycode3) {
-			return c;
-		}
-	}
-
-	return NULL;
-}
-
 void handle_keyboard_key(struct wl_listener *listener, void *data) {
 	int32_t i;
 	 
@@ -709,21 +691,8 @@ void handle_keyboard_key(struct wl_listener *listener, void *data) {
 
 	int32_t handled = 0;
 	uint32_t mods = wlr_keyboard_get_modifiers(group->keyboard);
-	bool wsov_active = !server.session_locked &&
-					   workspace_overview_is_active_on(server.selected_monitor);
-	bool wsov_intercepts_keyboard = wsov_active && !server.exclusive_focus;
 
 	wlr_idle_notifier_v1_notify_activity(server.idle_notifier, server.seat);
-
-	
-	if (server.selected_monitor && server.selected_monitor->ov_tab_layout &&
-		!server.selected_monitor->is_jump_mode &&
-		server.selected_monitor->isoverview && server.selected_monitor->sel &&
-		!server.session_locked && !group->virtual_keyboard &&
-		event->state == WL_KEYBOARD_KEY_STATE_RELEASED &&
-		ISMODEKEYCODE(keycode)) {
-		toggle_overview(&(Arg){0});
-	}
 
 	if (switcher_is_active()) {
 		if (server.session_locked) {
@@ -765,7 +734,7 @@ void handle_keyboard_key(struct wl_listener *listener, void *data) {
 
 
 
-	if (wsov_intercepts_keyboard &&
+	if (false &&
 		event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
 		 
 
@@ -776,7 +745,7 @@ void handle_keyboard_key(struct wl_listener *listener, void *data) {
 
 		if (!handled && CLEANMASK(mods) == 0) {
 			for (i = 0; i < nsyms; i++) {
-				if (workspace_overview_handle_key(syms[i])) {
+				if (false) {
 					handled = 1;
 					break;
 				}
@@ -804,39 +773,21 @@ void handle_keyboard_key(struct wl_listener *listener, void *data) {
 	if (handled)
 		return;
 
-	if (server.selected_monitor && server.selected_monitor->is_jump_mode &&
-		event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
-		Monitor *m = server.selected_monitor;
 
-		for (i = 0; i < nsyms; i++)
-			if (syms[i] == XKB_KEY_Escape) {
-				toggle_jump(&(Arg){0});
-				return;
-			}
-
-		Client *target = keyboard_find_jump_client(m, keycode);
-		if (target != NULL) {
-			client_focus(target, 1);
-			toggle_overview(&(Arg){.tc = target});
-			return;
-		}
-	}
-
-	 
 
 
 	pass = (xdg_surface && xdg_surface->role != WLR_XDG_SURFACE_ROLE_POPUP) ||
 		   !last_surface
 		;
 	 
-	if (!wsov_active && pass && syms)
+	if (pass && syms)
 		hit_global = keyboard_process_global_keypress(
 			last_surface, group->keyboard, event, mods, syms[0], keycode);
 
 	if (hit_global) {
 		return;
 	}
-	if (!mango_im_keyboard_grab_forward_key(group, event)) {
+	if (!melonwc_im_keyboard_grab_forward_key(group, event)) {
 		
 		
 		
@@ -848,7 +799,7 @@ void handle_keyboard_key(struct wl_listener *listener, void *data) {
 			group->prev_seat_keyboard = active;
 		wlr_seat_set_keyboard(server.seat, group->keyboard);
 		 
-		mango_seat_keyboard_notify_key(server.seat, event->time_msec,
+		melonwc_seat_keyboard_notify_key(server.seat, event->time_msec,
 									   event->keycode, event->state);
 	}
 }
@@ -864,7 +815,7 @@ void handle_keyboard_modifiers(struct wl_listener *listener, void *data) {
 	if (!group->keyboard->xkb_state)
 		return;
 
-	if (!mango_im_keyboard_grab_forward_modifiers(group)) {
+	if (!melonwc_im_keyboard_grab_forward_modifiers(group)) {
 
 		
 		
@@ -877,7 +828,7 @@ void handle_keyboard_modifiers(struct wl_listener *listener, void *data) {
 			group->prev_seat_keyboard = active;
 		wlr_seat_set_keyboard(server.seat, group->keyboard);
 		 
-		mango_seat_keyboard_notify_modifiers(server.seat,
+		melonwc_seat_keyboard_notify_modifiers(server.seat,
 											 &group->keyboard->modifiers);
 	}
 
@@ -893,13 +844,13 @@ void handle_keyboard_modifiers(struct wl_listener *listener, void *data) {
 void reset_keyboard_layout(void) {
 	if (!server.keyboard_group || !server.keyboard_group->wlr_group ||
 		!server.seat) {
-		mango_error(true, WLR_ERROR, "Invalid keyboard group or seat");
+		melonwc_error(true, WLR_ERROR, "Invalid keyboard group or seat");
 		return;
 	}
 
 	struct wlr_keyboard *keyboard = server.keyboard_group->keyboard;
 	if (!keyboard || !keyboard->keymap) {
-		mango_error(true, WLR_ERROR, "Invalid keyboard or keymap");
+		melonwc_error(true, WLR_ERROR, "Invalid keyboard or keymap");
 		return;
 	}
 
@@ -908,21 +859,21 @@ void reset_keyboard_layout(void) {
 		keyboard->xkb_state, XKB_STATE_LAYOUT_EFFECTIVE);
 	const int32_t num_layouts = xkb_keymap_num_layouts(keyboard->keymap);
 	if (num_layouts < 1) {
-		mango_error(true, WLR_INFO, "No layouts available");
+		melonwc_error(true, WLR_INFO, "No layouts available");
 		return;
 	}
 
 	
 	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
 	if (!context) {
-		mango_error(true, WLR_ERROR, "Failed to create XKB context");
+		melonwc_error(true, WLR_ERROR, "Failed to create XKB context");
 		return;
 	}
 
 	struct xkb_keymap *new_keymap = xkb_keymap_new_from_names(
 		context, &config.xkb_rules, XKB_KEYMAP_COMPILE_NO_FLAGS);
 	if (!new_keymap) {
-		mango_error(true, WLR_ERROR,
+		melonwc_error(true, WLR_ERROR,
 					"Failed to compile keymap (invalid layout?), keeping the "
 					"current keymap");
 		goto cleanup_context;
@@ -931,14 +882,14 @@ void reset_keyboard_layout(void) {
 	
 	const int32_t new_num_layouts = xkb_keymap_num_layouts(new_keymap);
 	if (new_num_layouts < 1) {
-		mango_error(true, WLR_ERROR, "New keymap has no layouts");
+		melonwc_error(true, WLR_ERROR, "New keymap has no layouts");
 		xkb_keymap_unref(new_keymap);
 		goto cleanup_context;
 	}
 
 	
 	if (current >= new_num_layouts) {
-		mango_error(true, WLR_INFO,
+		melonwc_error(true, WLR_INFO,
 					"Current layout index %u out of range for new keymap, "
 					"resetting to 0",
 					current);
@@ -958,7 +909,7 @@ void reset_keyboard_layout(void) {
 
 	
 	wlr_seat_set_keyboard(server.seat, keyboard);
-	mango_seat_keyboard_notify_modifiers(server.seat, &keyboard->modifiers);
+	melonwc_seat_keyboard_notify_modifiers(server.seat, &keyboard->modifiers);
 
 	InputDevice *id;
 	wl_list_for_each(id, &server.input_devices, link) {

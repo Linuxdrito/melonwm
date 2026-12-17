@@ -1,33 +1,27 @@
-#include "mango/ext-protocol/ext-workspace.h"
-#include "mango/common/log.h"
-#include "mango/common/server.h"
-#include "mango/common/util.h"
-#include "mango/dispatch/bind.h"
-#include "mango/manage/client.h"
-#include "mango/manage/monitor.h"
+#include "melonwc/ext-protocol/ext-workspace.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
+#include "melonwc/dispatch/bind.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/manage/monitor.h"
 
 static struct wl_list workspaces;
 
 void goto_workspace(struct workspace *target) {
 	uint32_t tag;
-	tag = 1 << (target->tag - 1);
-	if (target->tag == 0) {
-		set_overview(&(Arg){0}, true, target->m);
+	if (target->tag == 0)
 		return;
-	} else {
-		client_view_on_monitor(&(Arg){.ui = tag}, true, target->m, true);
-	}
+	tag = 1 << (target->tag - 1);
+	client_view_on_monitor(&(Arg){.ui = tag}, true, target->m, true);
 }
 
 void toggle_workspace(struct workspace *target) {
 	uint32_t tag;
-	tag = 1 << (target->tag - 1);
-	if (target->tag == 0) {
-		set_overview(&(Arg){0}, false, target->m);
+	if (target->tag == 0)
 		return;
-	} else {
-		toggle_view_on_monitor(&(Arg){.ui = tag}, target->m);
-	}
+	tag = 1 << (target->tag - 1);
+	toggle_view_on_monitor(&(Arg){.ui = tag}, target->m);
 }
 
 void remove_workspace_by_tag(uint32_t tag, Monitor *m) {
@@ -41,7 +35,7 @@ void remove_workspace_by_tag(uint32_t tag, Monitor *m) {
 }
 const char *get_name_from_tag(uint32_t tag) {
 	if (tag == 0)
-		return "overview";
+		return "";
 	if (tag <= (uint32_t)config.tag_num)
 		return tags[tag - 1];
 	return NULL;
@@ -86,19 +80,12 @@ void refresh_monitors_workspaces_status(Monitor *m) {
 		return;
 	}
 
-	if (m->isoverview) {
-		add_workspace_by_tag(0, m);
-		for (i = 1; i <= config.tag_num; i++) {
-			remove_workspace_by_tag(i, m);
-		}
-	} else {
-		remove_workspace_by_tag(0, m);
-		for (i = 1; i <= config.tag_num; i++) {
-			add_workspace_by_tag(i, m);
-		}
+	remove_workspace_by_tag(0, m);
+	for (i = 1; i <= config.tag_num; i++) {
+		add_workspace_by_tag(i, m);
 	}
 
-	mango_ext_workspace_printstatus(m);
+	melonwc_ext_workspace_printstatus(m);
 }
 void workspaces_init() {
 	server.ext_workspace_manager =
@@ -130,12 +117,12 @@ void handle_ext_commit(struct wl_listener *listener, void *data) {
 				}
 			}
 
-			if (!workspace || workspace->m->isoverview) {
+			if (!workspace) {
 				break;
 			}
 
 			goto_workspace(workspace);
-			mango_error(true, WLR_INFO, "ext activating workspace %d",
+			melonwc_error(true, WLR_INFO, "ext activating workspace %d",
 						workspace->tag);
 			break;
 		}
@@ -153,12 +140,12 @@ void handle_ext_commit(struct wl_listener *listener, void *data) {
 				}
 			}
 
-			if (!workspace || workspace->m->isoverview) {
+			if (!workspace) {
 				break;
 			}
 
 			toggle_workspace(workspace);
-			mango_error(true, WLR_INFO, "ext deactivating workspace %d",
+			melonwc_error(true, WLR_INFO, "ext deactivating workspace %d",
 						workspace->tag);
 			break;
 		}
@@ -168,7 +155,7 @@ void handle_ext_commit(struct wl_listener *listener, void *data) {
 	}
 }
 
-void mango_ext_workspace_printstatus(Monitor *m) {
+void melonwc_ext_workspace_printstatus(Monitor *m) {
 	struct workspace *w;
 	uint32_t tag_status = 0;
 
@@ -194,8 +181,7 @@ void mango_ext_workspace_printstatus(Monitor *m) {
 			}
 
 			uint32_t active_tagset = get_monitor_active_tagset(m);
-			if ((active_tagset & (1 << (w->tag - 1)) & TAGMASK) ||
-				m->isoverview) {
+			if (active_tagset & (1 << (w->tag - 1)) & TAGMASK) {
 				wlr_ext_workspace_handle_v1_set_hidden(w->ext_workspace, false);
 				wlr_ext_workspace_handle_v1_set_active(w->ext_workspace, true);
 			} else {
@@ -211,38 +197,22 @@ void sync_workspaces_to_tag_num(Monitor *m) {
 
 	struct workspace *w, *tmp;
 
-	if (m->isoverview) {
-		bool has_overview = false;
-		wl_list_for_each_safe(w, tmp, &workspaces, link) {
-			if (w->m == m) {
-				if (w->tag == 0) {
-					has_overview = true;
-				} else {
-					destroy_workspace(w);
-				}
-			}
-		}
-		if (!has_overview)
-			add_workspace_by_tag(0, m);
-	} else {
-		
-		wl_list_for_each_safe(w, tmp, &workspaces, link) {
-			if (w->m == m && w->tag > config.tag_num)
-				destroy_workspace(w);
-		}
-		
-		for (int32_t i = 1; i <= config.tag_num; i++) {
-			bool exists = false;
-			wl_list_for_each(w, &workspaces, link) {
-				if (w->m == m && w->tag == i) {
-					exists = true;
-					break;
-				}
-			}
-			if (!exists)
-				add_workspace_by_tag(i, m);
-		}
+	wl_list_for_each_safe(w, tmp, &workspaces, link) {
+		if (w->m == m && w->tag > config.tag_num)
+			destroy_workspace(w);
 	}
 
-	mango_ext_workspace_printstatus(m);
+	for (int32_t i = 1; i <= config.tag_num; i++) {
+		bool exists = false;
+		wl_list_for_each(w, &workspaces, link) {
+			if (w->m == m && w->tag == i) {
+				exists = true;
+				break;
+			}
+		}
+		if (!exists)
+			add_workspace_by_tag(i, m);
+	}
+
+	melonwc_ext_workspace_printstatus(m);
 }

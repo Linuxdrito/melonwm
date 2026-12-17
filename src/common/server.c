@@ -1,20 +1,20 @@
-#include "mango/common/server.h"
+#include "melonwc/common/server.h"
 
-#include "mango/ext-protocol/ext-workspace.h"
-#include "mango/ext-protocol/tearing.h"
-#include "mango/input/device.h"
-#include "mango/input/keyboard.h"
-#include "mango/input/pointer.h"
-#include "mango/input/tablet.h"
-#include "mango/input/touch.h"
-#include "mango/input/trackpad.h"
-#include "mango/ipc/ipc.h"
-#include "mango/manage/client.h"
-#include "mango/manage/layer.h"
-#include "mango/manage/misc.h"
-#include "mango/manage/monitor.h"
+#include "melonwc/ext-protocol/ext-workspace.h"
+#include "melonwc/ext-protocol/tearing.h"
+#include "melonwc/input/device.h"
+#include "melonwc/input/keyboard.h"
+#include "melonwc/input/pointer.h"
+#include "melonwc/input/tablet.h"
+#include "melonwc/input/touch.h"
+#include "melonwc/input/trackpad.h"
+#include "melonwc/ipc/ipc.h"
+#include "melonwc/manage/client.h"
+#include "melonwc/manage/layer.h"
+#include "melonwc/manage/misc.h"
+#include "melonwc/manage/monitor.h"
 
-struct MangoServer server = {
+struct MelonwcServer server = {
 	.child_pid = -1,
 
 	.enable_gaps = 1,  

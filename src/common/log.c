@@ -1,16 +1,16 @@
 #define _GNU_SOURCE
-#include "mango/common/log.h"
-#include "mango/common/util.h"
+#include "melonwc/common/log.h"
+#include "melonwc/common/util.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-void mango_log_init(enum wlr_log_importance verbosity,
+void melonwc_log_init(enum wlr_log_importance verbosity,
 					wlr_log_func_t callback) {
 	wlr_log_init(verbosity, callback);
 }
 
-static const char *mango_tag_color(enum wlr_log_importance verbosity) {
+static const char *melonwc_tag_color(enum wlr_log_importance verbosity) {
 	switch (verbosity) {
 	case WLR_ERROR:
 		return "\033[1m\033[31m[ERROR]:\033[0m ";
@@ -23,7 +23,7 @@ static const char *mango_tag_color(enum wlr_log_importance verbosity) {
 	}
 }
 
-static const char *mango_tag_plain(enum wlr_log_importance verbosity) {
+static const char *melonwc_tag_plain(enum wlr_log_importance verbosity) {
 	switch (verbosity) {
 	case WLR_ERROR:
 		return "[ERROR]: ";
@@ -36,13 +36,13 @@ static const char *mango_tag_plain(enum wlr_log_importance verbosity) {
 	}
 }
 
-static void mango_emit(bool log, bool tagged, enum wlr_log_importance verbosity,
+static void melonwc_emit(bool log, bool tagged, enum wlr_log_importance verbosity,
 					   const char *file, int line, const char *fmt,
 					   va_list args) {
 	if (!log) {
 		bool printable = verbosity == WLR_ERROR || verbosity == WLR_INFO ||
 						 verbosity == WLR_DEBUG;
-		const char *color_tag = tagged ? mango_tag_color(verbosity) : "";
+		const char *color_tag = tagged ? melonwc_tag_color(verbosity) : "";
 
 		if (printable) {
 			if (color_tag[0] != '\0')
@@ -60,20 +60,20 @@ static void mango_emit(bool log, bool tagged, enum wlr_log_importance verbosity,
 	}
 }
 
-void mango_error_impl(bool log, enum wlr_log_importance verbosity,
+void melonwc_error_impl(bool log, enum wlr_log_importance verbosity,
 					  const char *file, int line, const char *fmt, ...) {
 	va_list args;
 
 	va_start(args, fmt);
-	mango_emit(log, true, verbosity, file, line, fmt, args);
+	melonwc_emit(log, true, verbosity, file, line, fmt, args);
 	va_end(args);
 }
 
-void mango_error_untagged(enum wlr_log_importance verbosity, const char *fmt,
+void melonwc_error_untagged(enum wlr_log_importance verbosity, const char *fmt,
 						  ...) {
 	va_list args;
 
 	va_start(args, fmt);
-	mango_emit(false, false, verbosity, NULL, 0, fmt, args);
+	melonwc_emit(false, false, verbosity, NULL, 0, fmt, args);
 	va_end(args);
 }
