@@ -10,13 +10,6 @@
 #include <wayland-server-core.h>
 #include <wlr/interfaces/wlr_buffer.h>
 
-#if defined(__has_include) && __has_include(<scenefx/types/fx/clipped_region.h>)
-#include <scenefx/types/fx/clipped_region.h>
-#define TEXT_NODE_CORNER_RADIUS 1
-#else
-#define TEXT_NODE_CORNER_RADIUS 0
-#endif
-
 static GHashTable *font_desc_cache = NULL;
 
 PangoFontDescription *get_cached_font_desc(const char *font_desc) {
@@ -77,8 +70,7 @@ static const struct wlr_buffer_impl text_buffer_impl = {
 };
 
 static void rect_apply(struct wlr_scene_rect *rect, const float color[4],
-					   int32_t radius, int32_t x, int32_t y, int32_t width,
-					   int32_t height) {
+					   int32_t x, int32_t y, int32_t width, int32_t height) {
 	float premultiplied[4] = {
 		color[0] * color[3],
 		color[1] * color[3],
@@ -94,22 +86,11 @@ static void rect_apply(struct wlr_scene_rect *rect, const float color[4],
 		height = 0;
 	}
 
-#if TEXT_NODE_CORNER_RADIUS
-	int32_t limit = (width < height ? width : height) / 2;
-	if (radius < 0) {
-		radius = limit;
-	} else if (radius > limit) {
-		radius = limit;
-	}
-	wlr_scene_rect_set_corner_radii(rect, corner_radii_all(radius));
-#endif
-
 	wlr_scene_node_set_position(&rect->node, x, y);
 	wlr_scene_rect_set_size(rect, width, height);
 }
 
 static void rect_apply_border(struct wlr_scene_rect *rect, const float color[4],
-							  int32_t outer_radius, int32_t inner_radius,
 							  int32_t border, int32_t width, int32_t height) {
 	if (border == 0) {
 		wlr_scene_node_set_enabled(&rect->node, false);
@@ -118,25 +99,7 @@ static void rect_apply_border(struct wlr_scene_rect *rect, const float color[4],
 		wlr_scene_node_set_enabled(&rect->node, true);
 	}
 
-	rect_apply(rect, color, outer_radius, 0, 0, width, height);
-
-#if TEXT_NODE_CORNER_RADIUS
-	int32_t inner_w = width - 2 * border;
-	int32_t inner_h = height - 2 * border;
-	if (border > 0 && inner_w > 0 && inner_h > 0) {
-		struct clipped_region clipped = clipped_region_get_default();
-		clipped.area = (struct wlr_box){
-			.x = border,
-			.y = border,
-			.width = inner_w,
-			.height = inner_h,
-		};
-		clipped.corners = corner_radii_all(inner_radius);
-		wlr_scene_rect_set_clipped_region(rect, clipped);
-	} else {
-		wlr_scene_rect_set_clipped_region(rect, clipped_region_get_default());
-	}
-#endif
+	rect_apply(rect, color, 0, 0, width, height);
 }
 
 static void layout_configure(PangoLayout *layout, const char *font_desc,
@@ -430,9 +393,6 @@ static void text_node_clear(struct wlr_scene_buffer *scene_buffer,
 	wlr_scene_buffer_set_source_box(scene_buffer, NULL);
 	wlr_scene_rect_set_size(border, 0, 0);
 	wlr_scene_rect_set_size(bg, 0, 0);
-#if TEXT_NODE_CORNER_RADIUS
-	wlr_scene_rect_set_clipped_region(border, clipped_region_get_default());
-#endif
 }
 
 MelonwcBarDecoration *melonwc_bar_decoration_create(void *cdata, uint32_t type,
@@ -472,7 +432,6 @@ MelonwcBarDecoration *melonwc_bar_decoration_create(void *cdata, uint32_t type,
 	memcpy(melonwcbar->border_color, data.border_color,
 		   sizeof(melonwcbar->border_color));
 	melonwcbar->border_width = data.border_width;
-	melonwcbar->corner_radius = data.corner_radius;
 	melonwcbar->padding_x = data.padding_x;
 	melonwcbar->padding_y = data.padding_y;
 	melonwcbar->font_desc =
@@ -556,10 +515,9 @@ static void bar_decoration_apply_geometry(MelonwcBarDecoration *node) {
 		return;
 	}
 
-	rect_apply_border(node->border, node->border_color, node->corner_radius,
-					  node->corner_radius, border, width, height);
+	rect_apply_border(node->border, node->border_color, border, width, height);
 	rect_apply(node->bg, node->focused ? node->focus_bg_color : node->bg_color,
-			   node->corner_radius, border, border, inner_w, inner_h);
+			   border, border, inner_w, inner_h);
 
 	node->logical_width = width;
 	node->logical_height = height;
@@ -893,7 +851,6 @@ void melonwc_bar_decoration_apply_config(MelonwcBarDecoration *node,
 		   sizeof(node->focus_bg_color));
 	memcpy(node->border_color, data->border_color, sizeof(node->border_color));
 	node->border_width = data->border_width;
-	node->corner_radius = data->corner_radius;
 	node->padding_x = data->padding_x;
 	node->padding_y = data->padding_y;
 

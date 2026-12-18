@@ -14,7 +14,6 @@
  
 enum {
 	LyrBg,
-	LyrBlur,
 	LyrBottom,
 	LyrTile,
 	LyrMaximize,
@@ -74,7 +73,6 @@ struct MelonwcServer {
 		*ext_image_copy_capture_manager;
 	struct wlr_pointer_gestures_v1 *pointer_gestures;
 	struct wlr_drm_lease_v1_manager *drm_lease_manager;
-	struct melonwc_print_status_manager *print_status_manager;
 
 	 
 	struct wlr_cursor *cursor;
@@ -99,8 +97,6 @@ struct MelonwcServer {
 	struct wlr_input_method_manager_v2 *input_method_manager;
 	struct wlr_text_input_manager_v3 *text_input_manager;
 	struct melonwc_input_method_relay *input_method_relay;
-	struct wlr_ext_workspace_manager_v1 *ext_workspace_manager;
-	struct wl_listener ext_workspace_commit_listener;
 
 	 
 	struct wlr_seat *seat;
@@ -192,10 +188,9 @@ struct MelonwcServer {
 
 	 
 	KeyMode key_mode;
-	struct wl_signal print_status_signal;
+
 
 	 
-	struct wl_listener print_status_listener;
 	struct wl_listener cursor_axis_listener;
 	struct wl_listener cursor_button_listener;
 	struct wl_listener cursor_frame_listener;

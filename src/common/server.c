@@ -1,6 +1,5 @@
 #include "melonwc/common/server.h"
 
-#include "melonwc/ext-protocol/ext-workspace.h"
 #include "melonwc/ext-protocol/tearing.h"
 #include "melonwc/input/device.h"
 #include "melonwc/input/keyboard.h"
@@ -8,7 +7,6 @@
 #include "melonwc/input/tablet.h"
 #include "melonwc/input/touch.h"
 #include "melonwc/input/trackpad.h"
-#include "melonwc/ipc/ipc.h"
 #include "melonwc/manage/client.h"
 #include "melonwc/manage/layer.h"
 #include "melonwc/manage/misc.h"
@@ -29,7 +27,6 @@ struct MelonwcServer server = {
 			.isdefault = true,
 		},
 
-	.print_status_listener = {.notify = handle_print_status},
 	.cursor_axis_listener = {.notify = handle_cursor_axis},
 	.cursor_button_listener = {.notify = handle_cursor_button},
 	.cursor_frame_listener = {.notify = handle_cursor_frame},
@@ -54,7 +51,6 @@ struct MelonwcServer server = {
 	.output_power_manager_set_mode_listener =
 		{.notify = handle_output_power_manager_set_mode},
 	.tearing_new_object_listener = {.notify = handle_tearing_new_object},
-	.ext_workspace_commit_listener = {.notify = handle_ext_commit},
 	.tablet_tool_axis_listener = {.notify = handle_tablet_tool_axis},
 	.tablet_tool_button_listener = {.notify = handle_tablet_tool_button},
 	.tablet_tool_proximity_listener = {.notify = handle_tablet_tool_proximity},

@@ -5,7 +5,6 @@
 #include "melonwc/common/util.h"
 #include "melonwc/input/pointer.h"
 #include "melonwc/input/seat.h"
-#include "melonwc/ipc/ipc.h"
 #include "melonwc/manage/client.h"
 #include "melonwc/manage/layer.h"
 #include "melonwc/manage/misc.h"
@@ -239,11 +238,8 @@ void tablet_tool_motion(struct TabletTool *tool, bool change_x, bool change_y,
 	pointer_process_motion(0, NULL, 0, 0, 0, 0);
 
 	if (config.sloppyfocus) {
-		Monitor *oldmon = server.selected_monitor;
 		set_selected_monitor(
 			monitor_at_point(server.cursor->x, server.cursor->y));
-		if (oldmon != server.selected_monitor)
-			printstatus(IPC_WATCH_MONITOR | IPC_WATCH_ALL_MONITORS);
 	}
 
 	node_at_point(server.cursor->x, server.cursor->y, &surface, &c, NULL, NULL,

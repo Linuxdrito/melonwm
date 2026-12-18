@@ -11,7 +11,7 @@
 #include "melonwc/manage/monitor.h"
 #include <limits.h>
 #include <math.h>
-#include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_scene.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <wlr/types/wlr_compositor.h>

@@ -4,7 +4,6 @@
 #include "melonwc/animation/common.h"
 #include "melonwc/common/types.h"
 #include "melonwc/config/parse.h"
-#include "melonwc/draw/dim-node.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -56,17 +55,14 @@ struct Client {
 		drag_begin_geom;  
 	Monitor *mon;
 	struct wlr_scene_tree *scene;
-	struct wlr_scene_rect *border;  
+	struct wlr_scene_rect *border[4];
 	struct wlr_scene_rect *droparea;
 	struct wlr_scene_rect *splitindicator[4];
-	struct wlr_scene_shadow *shadow;
-	struct wlr_scene_blur *blur;
 	struct wlr_scene_tree *scene_surface;
 	struct wlr_scene_tree *image_capture_tree;
 	struct wlr_scene *image_capture_scene;
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
 	struct wlr_scene_rect *shield;
-	MelonwcDimNode *dim_node;
 	struct wl_list link;
 	struct wl_list flink;
 	struct wl_list fadeout_link;
@@ -113,8 +109,6 @@ struct Client {
 	int32_t iscustompos;
 	int32_t isglobal;
 	int32_t no_border;
-	int32_t no_shadow;
-	int32_t no_radius;
 	int32_t no_animation;
 	int32_t isopensilent;
 	int32_t istagsilent;
@@ -123,6 +117,8 @@ struct Client {
 	int32_t shield_when_capture;
 	bool is_pending_open_animation;
 	bool need_output_flush;
+	bool focus_opacity_dirty;
+	bool opacity_needs_apply;
 	struct melonwc_animation animation;
 	struct melonwc_opacity_animation opacity_animation;
 	int32_t isterm, no_swallow;
@@ -144,8 +140,7 @@ struct Client {
 	float focused_opacity;
 	float unfocused_opacity;
 	char oldmonname[128];
-	int32_t no_blur;
-	float blur_opacity;
+
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_toplevel;
 	double master_mfact_per, master_inner_per, stack_inner_per;
 	double master_size_weight, stack_size_weight;
@@ -195,10 +190,6 @@ struct Client {
 void client_park(Client *c);
 void client_unpark(Client *c, Client *anchor);
 bool client_is_parked(Client *c);
-void reset_fixed_rule_properties(Client *c);
-void apply_fixed_rule_properties(Client *c, const ConfigWinRule *r);
-void apply_runtime_rule_properties(Client *c, const ConfigWinRule *r);
-void apply_initial_rule_properties(Client *c, const ConfigWinRule *r);
 bool is_window_rule_matches(const ConfigWinRule *r, const char *appid,
 							const char *title);
 void client_swap_layout_properties(Client *c1, Client *c2);
@@ -229,8 +220,7 @@ int32_t client_is_rendered_on_mon(Client *c, Monitor *m);
 void client_notify_enter(struct wlr_surface *s, struct wlr_keyboard *kb);
 void client_send_close(Client *c);
 void client_set_border_color(Client *c, const float color[4]);
-void client_set_state_colors(Client *c, const float border_color[4],
-							 const float dim_color[4]);
+void client_set_state_colors(Client *c, const float border_color[4]);
 void client_set_scale(struct wlr_surface *s, float scale);
 
 uint32_t client_set_size(Client *c, uint32_t width, uint32_t height,
@@ -251,8 +241,6 @@ struct wlr_box
 client_center_geometry(Client *c, Monitor *tm, struct wlr_box geom,
 					   int32_t offsetx, int32_t offsety);
  
-bool is_window_rule_matches(const ConfigWinRule *r, const char *appid,
-							const char *title);
 Client *find_client_by_direction(Client *tc, const Arg *arg, bool findfloating);
 Client *direction_select(const Arg *arg);
  
@@ -261,13 +249,11 @@ Client *direction_select(const Arg *arg);
 Client *client_focus_top(Monitor *m);
 Client *get_next_stack_client(Client *c, bool reverse, bool skip_master);
 float *get_border_color(Client *c);
-float *get_dim_color(Client *c);
 
 int32_t is_single_bit_set(uint32_t x);
 bool client_only_in_one_tag(Client *c);
 bool client_is_in_same_stack(Client *sc, Client *tc, Client *fc);
 Client *get_focused_stack_client(Client *sc, Client *custom_focus_client);
-void apply_initial_rule_properties(Client *c, const ConfigWinRule *r);
 void set_float_malposition(Client *tc);
 void client_reset_mon_tags(Client *c, Monitor *mon, uint32_t newtags);
 void check_match_tag_floating_rule(Client *c, Monitor *mon);
@@ -289,10 +275,6 @@ void handle_client_request_minimize(struct wl_listener *listener, void *data);
 void handle_client_set_title(struct wl_listener *listener, void *data);
 void handle_client_activation_request(struct wl_listener *listener, void *data);
 void pending_kill_client(Client *c);
-bool client_blur_uses_wallpaper(Client *c);
-void client_sync_blur_optimized(Client *c);
-void iter_xdg_scene_buffers(struct wlr_scene_buffer *buffer, int32_t sx,
-							int32_t sy, void *user_data);
 void scene_buffer_apply_opacity(struct wlr_scene_buffer *buffer, int32_t sx,
 								int32_t sy, void *data);
 void client_set_opacity(Client *c, double opacity);
@@ -330,7 +312,6 @@ void show_scratchpad(Client *c);
 bool switch_scratchpad_client_state(Client *c);
 void apply_named_scratchpad(Client *target_client);
 void client_update_border_color(Client *c);
-void client_add_dim_node(Client *c);
 void client_exchange(Client *c1, Client *c2);
 void client_replace(Client *c, Client *w, bool is_group_change_member,
 					bool is_swallow);

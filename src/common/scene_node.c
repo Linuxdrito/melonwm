@@ -1,5 +1,5 @@
 #include "melonwc/common/scene_node.h"
-#include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_scene.h>
 #include <stdlib.h>
 #include <wlr/util/box.h>
 #include <wlr/util/transform.h>
@@ -103,17 +103,10 @@ static bool scene_node_accepts_input(struct wlr_scene_node *node, double *rx,
 		return !buffer->point_accepts_input ||
 			   buffer->point_accepts_input(buffer, rx, ry);
 	}
-	case WLR_SCENE_NODE_RECT: {
-		struct wlr_scene_rect *rect = wlr_scene_rect_from_node(node);
-		if (!rect->accepts_input) {
-			return false;
-		}
-		if (!wlr_box_empty(&rect->clipped_region.area) &&
-			wlr_box_contains_point(&rect->clipped_region.area, *rx, *ry)) {
-			return false;
-		}
+	case WLR_SCENE_NODE_RECT:
+		(void)rx;
+		(void)ry;
 		return true;
-	}
 	default:
 		 
 		return false;

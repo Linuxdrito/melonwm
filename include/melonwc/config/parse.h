@@ -3,7 +3,6 @@
 
 #include "melonwc/common/types.h"
 #include "melonwc/dispatch/bind.h"
-#include <scenefx/types/fx/blur_data.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <wlr/types/wlr_switch.h>
@@ -25,10 +24,6 @@
  
 #define APPLY_INT_PROP(obj, rule, prop)                                        \
 	if (rule->prop >= 0)                                                       \
-	obj->prop = rule->prop
-
-#define APPLY_FLOAT_PROP(obj, rule, prop)                                      \
-	if (rule->prop > 0.0f)                                                     \
 	obj->prop = rule->prop
 
  
@@ -150,57 +145,8 @@ typedef struct {
 typedef struct {
 	const char *id;
 	const char *title;
-	int32_t is_once;
-	int32_t is_once_applied;
-	uint32_t tags;
-	int32_t isfloating;
-	int32_t stayfocused;
-	int32_t isfullscreen;
-	int32_t ismaximizescreen;
-	int32_t isfakefullscreen;
-	int32_t animation_type_open;
-	int32_t animation_type_close;
-	int32_t no_border;
-	int32_t no_shadow;
-	int32_t no_radius;
-	int32_t no_animation;
-	int32_t isopensilent;
-	int32_t istagsilent;
-	int32_t isnamedscratchpad;
-	int32_t isunglobal;
-	int32_t isglobal;
-	int32_t isoverlay;
-	int32_t shield_when_capture;
-	int32_t allow_shortcuts_inhibit;
-	int32_t ignore_maximize;
-	int32_t ignore_minimize;
-	int32_t no_size_hint;
-	int32_t idleinhibit_when_focus;
-	int32_t vrr_only_fullscreen;
-	int32_t force_render;
-	int32_t activation_bypass;
-	char *monitor;
-	int32_t offsetx;
-	int32_t offsety;
-	float width;
-	float height;
-	int32_t no_focus;
-	int32_t no_fade_in;
-	int32_t no_fade_out;
-	int32_t no_force_center;
-	int32_t isterm;
-	int32_t allow_csd;
-	int32_t force_fakemaximize;
-	int32_t force_tiled_state;
-	int32_t force_tearing;
-	int32_t no_swallow;
-	int32_t confine_pointer;
-	int32_t no_blur;
 	float focused_opacity;
 	float unfocused_opacity;
-	uint32_t passmod;
-	xkb_keysym_t keysym;
-	KeyBinding globalkeybinding;
 } ConfigWinRule;
 
 typedef struct {
@@ -246,9 +192,7 @@ typedef struct {
 	int32_t animation_type_open;
 	int32_t animation_type_close;
 	int32_t shield_when_capture;
-	int32_t no_blur;
 	int32_t no_animation;
-	int32_t no_shadow;
 } ConfigLayerRule;
 
 typedef struct {
@@ -264,11 +208,6 @@ typedef struct {
 
 	int32_t repeat_rate;
 	int32_t repeat_delay;
-	char kb_rules[128];
-	char kb_model[128];
-	char kb_layout[128];
-	char kb_variant[128];
-	char kb_options[128];
 
 	 
 	int32_t natural_scrolling;
@@ -369,7 +308,6 @@ typedef struct {
 	int32_t focus_cross_tag;
 	int32_t view_current_to_back;
 	int32_t no_border_when_single;
-	int32_t no_radius_when_single;
 	int32_t snap_distance;
 	int32_t enable_floating_snap;
 	int32_t float_full_to_top;
@@ -453,22 +391,6 @@ typedef struct {
 	int32_t touch_enable_mouse_emulation;
 
 	 
-	int32_t blur;
-	int32_t blur_layer;
-	int32_t blur_optimized;
-	int32_t border_radius;
-	struct blur_data blur_params;
-	int32_t shadows;
-	int32_t shadow_only_floating;
-	int32_t layer_shadows;
-	uint32_t shadows_size;
-	float shadows_blur;
-	int32_t shadows_position_x;
-	int32_t shadows_position_y;
-	float shadowscolor[4];
-	int32_t dim_enable;
-	float dim_focused_color[4];
-	float dim_unfocused_color[4];
 
 	 
 	int32_t smartgaps;
@@ -546,6 +468,7 @@ typedef struct {
 	char **exec_once;
 	int32_t exec_once_count;
 
+	char *wallpaper;
 	char *cursor_theme;
 	uint32_t cursor_size;
 
@@ -591,7 +514,6 @@ void handle_standalone_keyboard_destroy(struct wl_listener *listener,
 bool apply_rule_to_state(Monitor *m, const ConfigMonitorRule *rule,
 						 struct wlr_output_state *state);
 bool monitor_matches_rule(Monitor *m, const ConfigMonitorRule *rule);
-void sync_workspaces_to_tag_num(Monitor *m);
 
 void trim_whitespace(char *str);
 
@@ -601,9 +523,6 @@ int32_t parse_force(const char *str);
 uint32_t parse_num_type(char *str);
 uint32_t parse_tag_mask(char *str);
 int32_t parse_mouse_action(const char *str);
-
-void cleanup_config_keymap(void);
-void create_config_keymap(void);
 
 int32_t find_keycodes_for_keysym(struct xkb_keymap *keymap, xkb_keysym_t sym,
 								 MultiKeycode *multi_kc);
@@ -623,8 +542,4 @@ void tag_rule_apply_to_slot(Monitor *m, const ConfigTagRule *tr, uint32_t tag);
 
 void run_exec(void);
 void run_exec_once(void);
-
-FuncType parse_func_name(char *func_name, Arg *arg, char *arg_value,
-						 char *arg_value2, char *arg_value3, char *arg_value4,
-						 char *arg_value5);
 #endif

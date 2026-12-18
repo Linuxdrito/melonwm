@@ -7,11 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#if defined(__has_include) && __has_include(<scenefx/types/wlr_scene.h>)
-#include <scenefx/types/wlr_scene.h>
-#else
 #include <wlr/types/wlr_scene.h>
-#endif
 
 typedef struct {
 	float fg_color[4];
@@ -20,7 +16,6 @@ typedef struct {
 	float focus_bg_color[4];
 	float border_color[4];
 	int32_t border_width;
-	int32_t corner_radius;
 	int32_t padding_x;
 	int32_t padding_y;
 	const char *font_desc;
@@ -56,7 +51,6 @@ typedef struct MelonwcBarDecoration {
 	float focus_bg_color[4];
 	float border_color[4];
 	int32_t border_width;
-	int32_t corner_radius;
 	int32_t padding_x;
 	int32_t padding_y;
 	char *font_desc;

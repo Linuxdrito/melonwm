@@ -1,7 +1,6 @@
 #include "melonwc/ext-protocol/xdg-activation.h"
 #include "melonwc/common/server.h"
 #include "melonwc/common/util.h"
-#include "melonwc/ipc/ipc.h"
 #include "melonwc/manage/client.h"
 #include <stdlib.h>
 #include <wlr/types/wlr_compositor.h>
@@ -72,7 +71,6 @@ void handle_xdg_activation_request_activate(struct wl_listener *listener,
 		c->isurgent = 1;
 		if (client_surface(c)->mapped)
 			client_update_border_color(c);
-		printstatus(IPC_WATCH_ARRANGGE);
 	}
 }
 void handle_xdg_activation_destroy(struct wl_listener *listener, void *data) {

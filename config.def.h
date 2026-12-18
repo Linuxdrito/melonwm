@@ -11,26 +11,7 @@
 
 #define TAGBIT(n) (1U << ((n) - 1))
 
-#define WRDEF                                                                  \
-	.isfloating = -1, .stayfocused = -1, .isfullscreen = -1,                  \
-	.ismaximizescreen = -1, .isfakefullscreen = -1, .no_border = -1,          \
-	.no_shadow = -1, .no_radius = -1, .no_animation = -1,                     \
-	.isopensilent = -1, .istagsilent = -1, .isnamedscratchpad = -1,           \
-	.isunglobal = -1, .isglobal = -1, .isoverlay = -1,                        \
-	.shield_when_capture = -1, .allow_shortcuts_inhibit = -1,                 \
-	.ignore_maximize = -1, .ignore_minimize = -1, .no_size_hint = -1,         \
-	.idleinhibit_when_focus = -1, .vrr_only_fullscreen = -1,                  \
-	.force_render = -1, .activation_bypass = -1, .isterm = -1,                \
-	.allow_csd = -1, .force_fakemaximize = -1, .force_tiled_state = -1,       \
-	.force_tearing = -1, .no_swallow = -1, .confine_pointer = -1,            \
-	.no_blur = -1, .no_focus = -1, .no_fade_in = -1, .no_fade_out = -1,       \
-	.no_force_center = -1, .animation_type_open = ANIM_TYPE_UNSET,            \
-	.animation_type_close = ANIM_TYPE_UNSET
-
-#define WRULE(...)                                                             \
-	{                                                                          \
-		WRDEF, __VA_ARGS__                                                     \
-	}
+#define WRULE(...) { __VA_ARGS__ }
 
 #define MRULE(...)                                                             \
 	{                                                                          \
@@ -81,12 +62,10 @@ static ConfigWinRule window_rules[] = {
 	WRULE(.id = "wachar", .focused_opacity = 1.0f, .unfocused_opacity = 1.0f),
 	WRULE(.id = "dev.zed.Zed", .focused_opacity = 1.0f,
 		  .unfocused_opacity = 1.0f),
-	WRULE(.id = "Clientes", .isfloating = 1, .focused_opacity = 1.0f,
+	WRULE(.id = "Clientes", .focused_opacity = 1.0f, .unfocused_opacity = 1.0f),
+	WRULE(.id = "Entrada", .focused_opacity = 1.0f, .unfocused_opacity = 1.0f),
+	WRULE(.id = "xdg-desktop-portal-gtk", .focused_opacity = 1.0f,
 		  .unfocused_opacity = 1.0f),
-	WRULE(.id = "Entrada", .isfloating = 1, .focused_opacity = 1.0f,
-		  .unfocused_opacity = 1.0f),
-	WRULE(.id = "xdg-desktop-portal-gtk", .isfloating = 1, .width = 700,
-		  .height = 600, .focused_opacity = 1.0f, .unfocused_opacity = 1.0f),
 	WRULE(.id = "ONLYOFFICE", .focused_opacity = 1.0f,
 		  .unfocused_opacity = 1.0f),
 };
@@ -112,11 +91,10 @@ static ConfigEnv envs[] = {
 };
 
 static char *exec_once_cmds[] = {
-	"wbg /home/void-prime/.config/melonwc/lain.jpg &",
 	"pipewire > /dev/null 2>&1 &",
 	"pipewire-pulse > /dev/null 2>&1 &",
 	"wireplumber > /dev/null 2>&1 &",
-	"quickshell -nd",
+	"quickshell -n",
 };
 
 static KeyBinding key_bindings[] = {
@@ -247,18 +225,18 @@ Config config = {
 	.zoom_end_ratio = 0.9f,
 	.fadein_begin_opacity = 0.8f,
 	.fadeout_begin_opacity = 0.8f,
-	.animation_duration_move = 400,
-	.animation_duration_open = 350,
-	.animation_duration_tag = 350,
-	.animation_duration_close = 300,
-	.animation_duration_focus = 0,
-	.animation_curve_move = CURVE(0.46, 1.0, 0.29, 0.99),
-	.animation_curve_open = CURVE(0.46, 1.0, 0.29, 0.99),
-	.animation_curve_tag = CURVE(0.46, 1.0, 0.29, 0.99),
-	.animation_curve_close = CURVE(0.46, 1.0, 0.29, 0.99),
-	.animation_curve_focus = CURVE(0.46, 1.0, 0.29, 0.99),
-	.animation_curve_opafadein = CURVE(0.5, 1.0, 0.75, 1.0),
-	.animation_curve_opafadeout = CURVE(0.5, 1.0, 0.75, 1.0),
+	.animation_duration_move = 420,
+	.animation_duration_open = 380,
+	.animation_duration_tag = 380,
+	.animation_duration_close = 320,
+	.animation_duration_focus = 120,
+	.animation_curve_move = CURVE(0.22, 1.0, 0.36, 1.0),
+	.animation_curve_open = CURVE(0.22, 1.0, 0.36, 1.0),
+	.animation_curve_tag = CURVE(0.22, 1.0, 0.36, 1.0),
+	.animation_curve_close = CURVE(0.22, 1.0, 0.36, 1.0),
+	.animation_curve_focus = CURVE(0.22, 1.0, 0.36, 1.0),
+	.animation_curve_opafadein = CURVE(0.22, 1.0, 0.36, 1.0),
+	.animation_curve_opafadeout = CURVE(0.22, 1.0, 0.36, 1.0),
 
 	.focus_cross_monitor = 0,
 	.focusdir_only_zone_overlap = 1,
@@ -268,7 +246,6 @@ Config config = {
 	.focus_cross_tag = 0,
 	.view_current_to_back = 0,
 	.no_border_when_single = 0,
-	.no_radius_when_single = 0,
 	.snap_distance = 30,
 	.enable_floating_snap = 0,
 	.float_full_to_top = 0,
@@ -342,31 +319,6 @@ Config config = {
 	.touch_enable = 1,
 	.touch_enable_mouse_emulation = 0,
 
-	.blur = 0,
-	.blur_layer = 0,
-	.blur_optimized = 1,
-	.border_radius = 8,
-	.blur_params =
-		{
-			.num_passes = 1,
-			.radius = 5,
-			.noise = 0.02f,
-			.brightness = 0.9f,
-			.contrast = 0.9f,
-			.saturation = 1.2f,
-		},
-	.shadows = 0,
-	.shadow_only_floating = 1,
-	.layer_shadows = 0,
-	.shadows_size = 10,
-	.shadows_blur = 15.0f,
-	.shadows_position_x = 0,
-	.shadows_position_y = 0,
-	.shadowscolor = RGBA(0x000000ff),
-	.dim_enable = 0,
-	.dim_focused_color = RGBA(0x00000000),
-	.dim_unfocused_color = RGBA(0x00000055),
-
 	.smartgaps = 0,
 	.gappih = 8,
 	.gappiv = 1,
@@ -429,6 +381,7 @@ Config config = {
 	.exec_count = 0,
 	.exec_once = exec_once_cmds,
 	.exec_once_count = LENGTH(exec_once_cmds),
+	.wallpaper = "/home/void-prime/.config/melonwc/lain.jpg",
 	.cursor_theme = "Adwaita",
 	.cursor_size = 24,
 
@@ -455,7 +408,6 @@ Config config = {
 			.focus_bg_color = RGBA(0x3c3836ff),
 			.border_color = RGBA(0x3b4261ff),
 			.border_width = 4,
-			.corner_radius = 5,
 			.padding_x = 0,
 			.padding_y = 0,
 			.font_desc = NULL,
@@ -468,7 +420,6 @@ Config config = {
 			.focus_bg_color = RGBA(0x3c3836ff),
 			.border_color = RGBA(0x3b4261ff),
 			.border_width = 4,
-			.corner_radius = 5,
 			.padding_x = 0,
 			.padding_y = 0,
 			.font_desc = NULL,
@@ -481,7 +432,6 @@ Config config = {
 			.focus_bg_color = RGBA(0x3c3836ff),
 			.border_color = RGBA(0x3b4261ff),
 			.border_width = 0,
-			.corner_radius = 15,
 			.padding_x = 0,
 			.padding_y = 0,
 			.font_desc = NULL,

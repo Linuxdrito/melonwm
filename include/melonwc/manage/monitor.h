@@ -69,11 +69,9 @@ struct Monitor {
 	uint32_t visible_tiling_clients;
 	uint32_t visible_fake_tiling_clients;
 	uint32_t hide_clients;
-	struct wlr_scene_optimized_blur *blur;
 	struct wlr_scene_rect *special_dim_rect;
 	MelonwcBarDecoration *title_message_bar;
 	char last_open_surface[256];
-	struct wlr_ext_workspace_group_handle_v1 *ext_group;
 	bool iscleanuping;
 	int8_t carousel_anim_dir;
 	bool vrr_global_enable;
@@ -156,6 +154,6 @@ struct wlr_output_mode *get_nearest_output_mode(struct wlr_output *output,
 												float refresh);
 bool apply_rule_to_state(Monitor *m, const ConfigMonitorRule *rule,
 						 struct wlr_output_state *state);
-bool blur_layer_on_wallpaper(uint32_t layer);
 
 #endif
+

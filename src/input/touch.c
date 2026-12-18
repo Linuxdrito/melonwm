@@ -5,7 +5,6 @@
 #include "melonwc/common/util.h"
 #include "melonwc/input/pointer.h"
 #include "melonwc/input/seat.h"
-#include "melonwc/ipc/ipc.h"
 #include "melonwc/manage/client.h"
 #include "melonwc/manage/misc.h"
 #include "melonwc/manage/monitor.h"
@@ -135,7 +134,6 @@ void handle_cursor_touch_down(struct wl_listener *listener, void *data) {
 	double x_offset = 0.0, y_offset = 0.0;
 	Client *c = NULL;
 
-	ipc_notify_device_event(&event->touch->base);
 
 	
 	
@@ -204,7 +202,6 @@ void handle_cursor_touch_motion(struct wl_listener *listener, void *data) {
 	struct wlr_touch_motion_event *event = data;
 	struct touch_point *point;
 
-	ipc_notify_device_event(&event->touch->base);
 
 	if (!config.touch_enable) {
 		touch_finish_all();
@@ -241,7 +238,6 @@ void handle_cursor_touch_up(struct wl_listener *listener, void *data) {
 	struct wlr_touch_up_event *event = data;
 	struct touch_point *point, *tmp;
 
-	ipc_notify_device_event(&event->touch->base);
 
 	if (!config.touch_enable) {
 		touch_finish_all();
@@ -280,7 +276,6 @@ void handle_cursor_touch_cancel(struct wl_listener *listener, void *data) {
 	struct wlr_touch_cancel_event *event = data;
 	struct touch_point *point, *tmp;
 
-	ipc_notify_device_event(&event->touch->base);
 
 	if (!config.touch_enable) {
 		touch_finish_all();

@@ -7,7 +7,6 @@
 #include "melonwc/common/util.h"
 #include "melonwc/dispatch/bind.h"
 #include "melonwc/draw/title-message-bar.h"
-#include "melonwc/ext-protocol/ext-workspace.h"
 #include "melonwc/ext-protocol/foreign-toplevel.h"
 #include "melonwc/ext-protocol/hdr.h"
 #include "melonwc/ext-protocol/tearing.h"
@@ -21,9 +20,8 @@
 #include "melonwc/manage/layer.h"
 #include "melonwc/manage/misc.h"
 #include "melonwc/manage/tab.h"
+#include "melonwc/manage/wallpaper.h"
 #include <fcntl.h>
-#include <scenefx/render/fx_renderer/fx_renderer.h>
-#include <scenefx/types/wlr_scene.h>
 #include <unistd.h>
 #include <wlr/backend.h>
 #include <wlr/backend/headless.h>
@@ -38,6 +36,7 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_output_management_v1.h>
 #include <wlr/types/wlr_output_power_management_v1.h>
+#include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include <wlr/types/wlr_single_pixel_buffer_v1.h>
 #include <wlr/types/wlr_switch.h>
@@ -339,17 +338,6 @@ Monitor *device_target_monitor(struct wlr_input_device *device) {
 	}
 
 	return server.selected_monitor;
-}
-
-bool blur_layer_on_wallpaper(uint32_t layer) {
-	switch (layer) {
-	case LyrBottom:
-	case LyrTile:
-	case LyrMaximize:
-		return true;
-	default:
-		return false;
-	}
 }
 
 bool melonwc_scene_output_commit(struct wlr_scene_output *scene_output,
@@ -824,31 +812,10 @@ void handle_new_output(struct wl_listener *listener, void *data) {
 	
 	parse_tagrule(m);
 
-	if (config.blur) {
-		 
-
-
-
-
-		m->blur = wlr_scene_optimized_blur_create(&server.scene->tree, 0, 0);
-		wlr_scene_node_set_position(&m->blur->node, m->m.x, m->m.y);
-		wlr_scene_node_reparent(&m->blur->node, server.layers[LyrBlur]);
-		wlr_scene_optimized_blur_set_size(m->blur, m->m.width, m->m.height);
-	}
-
 	m->special_dim_rect = wlr_scene_rect_create(
 		server.layers[LyrSpecialDim], m->m.width, m->m.height,
 		(float[4]){0.0f, 0.0f, 0.0f, config.special_dim});
 	special_update_dim(m);
-
-	
-	m->ext_group = wlr_ext_workspace_group_handle_v1_create(
-		server.ext_workspace_manager, EXT_WORKSPACE_ENABLE_CAPS);
-	wlr_ext_workspace_group_handle_v1_output_enter(m->ext_group, m->wlr_output);
-
-	for (i = 1; i <= config.tag_num; i++) {
-		add_workspace_by_tag(i, m);
-	}
 
 	handle_output_layout_change(NULL, NULL);
 
@@ -858,7 +825,7 @@ void handle_new_output(struct wl_listener *listener, void *data) {
 	LISTEN(&wlr_output->events.request_state, &m->request_state,
 		   handle_output_request_state);
 
-	printstatus(IPC_WATCH_ARRANGGE);
+	workspace_notify();
 }
 
 void handle_output_destroy(struct wl_listener *listener, void *data) {
@@ -898,11 +865,6 @@ void handle_output_destroy(struct wl_listener *listener, void *data) {
 			wlr_layer_surface_v1_destroy(l->layer_surface);
 	}
 
-	
-	wlr_ext_workspace_group_handle_v1_output_leave(m->ext_group, m->wlr_output);
-	wlr_ext_workspace_group_handle_v1_destroy(m->ext_group);
-	cleanup_workspaces_by_monitor(m);
-
 	wl_list_remove(&m->destroy.link);
 	wl_list_remove(&m->frame.link);
 	wl_list_remove(&m->link);
@@ -914,10 +876,6 @@ void handle_output_destroy(struct wl_listener *listener, void *data) {
 	wlr_output_layout_remove(server.output_layout, m->wlr_output);
 
 	monitor_close(m);
-	if (m->blur) {
-		wlr_scene_node_destroy(&m->blur->node);
-		m->blur = NULL;
-	}
 	if (m->special_dim_rect) {
 		wlr_scene_node_destroy(&m->special_dim_rect->node);
 		m->special_dim_rect = NULL;
@@ -940,7 +898,10 @@ void handle_output_destroy(struct wl_listener *listener, void *data) {
 	free(m);
 }
 
-void set_selected_monitor(Monitor *m) { server.selected_monitor = m; }
+void set_selected_monitor(Monitor *m) {
+	server.selected_monitor = m;
+	workspace_notify();
+}
 
 void monitor_close(Monitor *m) {
 	 
@@ -991,7 +952,7 @@ void monitor_close(Monitor *m) {
 	}
 	if (server.selected_monitor) {
 		client_focus(client_focus_top(server.selected_monitor), 1);
-		printstatus(IPC_WATCH_ARRANGGE);
+		workspace_notify();
 	}
 }
 
@@ -1087,6 +1048,7 @@ void handle_output_layout_change(struct wl_listener *listener, void *data) {
 								server.scene_geometry.y);
 	wlr_scene_rect_set_size(server.root_bg, server.scene_geometry.width,
 							server.scene_geometry.height);
+	wallpaper_update_geometry();
 
 	 
 	wlr_scene_node_set_position(&server.locked_bg->node,
@@ -1132,11 +1094,6 @@ void handle_output_layout_change(struct wl_listener *listener, void *data) {
 
 
 		wlr_scene_output_set_position(m->scene_output, m->m.x, m->m.y);
-
-		if (config.blur && m->blur) {
-			wlr_scene_node_set_position(&m->blur->node, m->m.x, m->m.y);
-			wlr_scene_optimized_blur_set_size(m->blur, m->m.width, m->m.height);
-		}
 
 		special_update_dim(m);
 
@@ -1438,7 +1395,7 @@ static void do_renderer_recreate(void *data) {
 
 	server.recreate_renderer_source = NULL;
 
-	if (!(server.renderer = fx_renderer_create(server.backend)))
+	if (!(server.renderer = wlr_renderer_autocreate(server.backend)))
 		die("couldn't recreate renderer");
 
 	if (!(server.allocator =

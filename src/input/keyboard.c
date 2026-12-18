@@ -8,7 +8,6 @@
 #include "melonwc/input/device.h"
 #include "melonwc/input/pointer.h"
 #include "melonwc/input/seat.h"
-#include "melonwc/ipc/ipc.h"
 #include "melonwc/manage/client.h"
 #include "melonwc/manage/misc.h"
 #include "melonwc/manage/monitor.h"
@@ -22,12 +21,6 @@
 #include <wlr/types/wlr_keyboard_shortcuts_inhibit_v1.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
-
-void handle_keyboard_key_watch(struct wl_listener *listener, void *data) {
-	InputDevice *id = wl_container_of(listener, id, key_watch);
-	ipc_notify_device_event(id->wlr_device);
-}
- 
 
 ConfigDeviceRule *find_device_rule(struct wlr_input_device *device) {
 	if (!device || !config.device_rules || config.device_rules_count <= 0)
@@ -113,8 +106,6 @@ void keyboard_create(struct wlr_keyboard *keyboard) {
 		input_dev->wlr_device = &keyboard->base;
 		input_dev->libinput_device = device;
 		input_dev->device_data = keyboard;
-		input_dev->key_watch.notify = handle_keyboard_key_watch;
-		wl_signal_add(&keyboard->events.key, &input_dev->key_watch);
 
 		input_dev->destroy_listener.notify = handle_input_device_destroy;
 		wl_signal_add(&keyboard->base.events.destroy,
@@ -142,39 +133,7 @@ void keyboard_create(struct wlr_keyboard *keyboard) {
 }
 
 bool device_rule_has_keyboard_settings(ConfigDeviceRule *rule) {
-	return rule &&
-		   (rule->repeat_rate != -1 || rule->repeat_delay != -1 ||
-			rule->kb_rules[0] || rule->kb_model[0] || rule->kb_layout[0] ||
-			rule->kb_variant[0] || rule->kb_options[0]);
-}
-
- 
-
- 
-
-struct xkb_keymap *compile_rule_keymap(ConfigDeviceRule *rule) {
-	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	if (!context)
-		return NULL;
-
-	struct xkb_rule_names names = {0};
-	if (rule) {
-		if (rule->kb_rules[0])
-			names.rules = rule->kb_rules;
-		if (rule->kb_model[0])
-			names.model = rule->kb_model;
-		if (rule->kb_layout[0])
-			names.layout = rule->kb_layout;
-		if (rule->kb_variant[0])
-			names.variant = rule->kb_variant;
-		if (rule->kb_options[0])
-			names.options = rule->kb_options;
-	}
-
-	struct xkb_keymap *keymap =
-		xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
-	xkb_context_unref(context);
-	return keymap;
+	return rule && (rule->repeat_rate != -1 || rule->repeat_delay != -1);
 }
 
 int32_t keyboard_repeat(void *data) {
@@ -203,67 +162,6 @@ bool is_keyboard_shortcut_inhibitor(struct wlr_surface *surface) {
 		}
 	}
 	return false;
-}
-
-bool keyboard_process_global_keypress(struct wlr_surface *last_surface,
-									  struct wlr_keyboard *keyboard,
-									  struct wlr_keyboard_key_event *event,
-									  uint32_t mods, xkb_keysym_t keysym,
-									  uint32_t keycode) {
-	Client *c = NULL, *lastc = client_focus_top(server.selected_monitor);
-	uint32_t keycodes[32] = {0};
-	int32_t reset = false;
-	const char *appid = NULL;
-	const char *title = NULL;
-	int32_t ji;
-	const ConfigWinRule *r;
-
-	for (ji = 0; ji < config.window_rules_count; ji++) {
-		r = &config.window_rules[ji];
-
-		if (!r->globalkeybinding.mod ||
-			(!r->globalkeybinding.keysymcode.keysym &&
-			 !r->globalkeybinding.keysymcode.keycode.keycode1 &&
-			 !r->globalkeybinding.keysymcode.keycode.keycode2 &&
-			 !r->globalkeybinding.keysymcode.keycode.keycode3))
-			continue;
-
-		 
-		if (((r->globalkeybinding.keysymcode.type == KEY_TYPE_SYM &&
-			  r->globalkeybinding.keysymcode.keysym == keysym) ||
-			 (r->globalkeybinding.keysymcode.type == KEY_TYPE_CODE &&
-			  (r->globalkeybinding.keysymcode.keycode.keycode1 == keycode ||
-			   r->globalkeybinding.keysymcode.keycode.keycode2 == keycode ||
-			   r->globalkeybinding.keysymcode.keycode.keycode3 == keycode))) &&
-			r->globalkeybinding.mod == mods) {
-			wl_list_for_each(c, &server.clients, link) {
-				if (c && c != lastc) {
-					appid = client_get_appid(c);
-					title = client_get_title(c);
-
-					if ((r->title && regex_match(r->title, title) && !r->id) ||
-						(r->id && regex_match(r->id, appid) && !r->title) ||
-						(r->id && regex_match(r->id, appid) && r->title &&
-						 regex_match(r->title, title))) {
-						reset = true;
-						melonwc_seat_keyboard_enter(server.seat,
-												  client_surface(c), keycodes,
-												  0, &keyboard->modifiers);
-						melonwc_seat_keyboard_send_key(
-							server.seat, event->time_msec, event->keycode,
-							event->state);
-						goto done;
-					}
-				}
-			}
-		}
-	}
-
-done:
-	if (reset)
-		melonwc_seat_keyboard_enter(server.seat, last_surface, keycodes, 0,
-								  &keyboard->modifiers);
-	return reset;
 }
 
 void handle_keyboard_shortcuts_inhibitor_destroy(struct wl_listener *listener,
@@ -328,34 +226,10 @@ void standalone_keyboard_apply_config(KeyboardGroup *group,
 		rule && rule->repeat_delay != -1 ? rule->repeat_delay
 										 : config.repeat_delay);
 
-	struct xkb_keymap *keymap = compile_rule_keymap(rule);
-	if (!keymap && rule) {
-		melonwc_error(false, WLR_ERROR,
-					"Failed to compile devicerule keymap for %s, "
-					"falling back to the global layout",
-					group->keyboard->base.name ? group->keyboard->base.name
-											   : "unknown device");
-		struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-		if (context) {
-			keymap = xkb_keymap_new_from_names(context, &config.xkb_rules,
-											   XKB_KEYMAP_COMPILE_NO_FLAGS);
-			xkb_context_unref(context);
-		}
-	}
-	 
-
-	bool borrowed = false;
-	if (!keymap && server.keyboard_group && server.keyboard_group->keyboard &&
-		server.keyboard_group->keyboard->keymap) {
-		keymap = server.keyboard_group->keyboard->keymap;
-		borrowed = true;
-	}
-	if (!keymap)
+	if (!config.keymap)
 		return;
 
-	wlr_keyboard_set_keymap(group->keyboard, keymap);
-	if (!borrowed)
-		xkb_keymap_unref(keymap);
+	wlr_keyboard_set_keymap(group->keyboard, config.keymap);
 	wlr_keyboard_notify_modifiers(group->keyboard, 0, 0,
 								  server.locked_modifiers, 0);
 }
@@ -450,8 +324,6 @@ void handle_standalone_keyboard_destroy(struct wl_listener *listener,
 
 KeyboardGroup *keyboard_group_create(void) {
 	KeyboardGroup *group = ecalloc(1, sizeof(*group));
-	struct xkb_context *context;
-	struct xkb_keymap *keymap;
 
 	group->wlr_group = wlr_keyboard_group_create();
 	group->wlr_group->data = group;
@@ -460,36 +332,20 @@ KeyboardGroup *keyboard_group_create(void) {
 
 	wl_list_init(&group->link);
 
-	context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	if (!context)
-		die("failed to create xkb context");
-	keymap = xkb_keymap_new_from_names(context, &config.xkb_rules,
-									   XKB_KEYMAP_COMPILE_NO_FLAGS);
-	if (!keymap) {
-		melonwc_error(false, WLR_ERROR,
-					"Failed to compile keymap (layout=\"%s\" variant=\"%s\" "
-					"options=\"%s\"), falling back to the default layout",
-					config.xkb_rules.layout ? config.xkb_rules.layout : "",
-					config.xkb_rules.variant ? config.xkb_rules.variant : "",
-					config.xkb_rules.options ? config.xkb_rules.options : "");
-		keymap = xkb_keymap_new_from_names(context, &xkb_fallback_rules,
-										   XKB_KEYMAP_COMPILE_NO_FLAGS);
-		if (!keymap)
-			die("failed to compile keymap");
-	}
-
-	wlr_keyboard_set_keymap(group->keyboard, keymap);
+	if (!config.keymap)
+		die("failed to compile keymap");
+	wlr_keyboard_set_keymap(group->keyboard, config.keymap);
 
 	if (config.numlockon) {
 		xkb_mod_index_t mod_index =
-			xkb_keymap_mod_get_index(keymap, XKB_MOD_NAME_NUM);
+			xkb_keymap_mod_get_index(config.keymap, XKB_MOD_NAME_NUM);
 		if (mod_index != XKB_MOD_INVALID)
 			server.locked_modifiers |= (uint32_t)1 << mod_index;
 	}
 
 	if (config.capslock) {
 		xkb_mod_index_t mod_index =
-			xkb_keymap_mod_get_index(keymap, XKB_MOD_NAME_CAPS);
+			xkb_keymap_mod_get_index(config.keymap, XKB_MOD_NAME_CAPS);
 		if (mod_index != XKB_MOD_INVALID)
 			server.locked_modifiers |= (uint32_t)1 << mod_index;
 	}
@@ -497,9 +353,6 @@ KeyboardGroup *keyboard_group_create(void) {
 	if (server.locked_modifiers)
 		wlr_keyboard_notify_modifiers(group->keyboard, 0, 0,
 									  server.locked_modifiers, 0);
-
-	xkb_keymap_unref(keymap);
-	xkb_context_unref(context);
 
 	wlr_keyboard_set_repeat_info(group->keyboard, config.repeat_rate,
 								 config.repeat_delay);
@@ -664,14 +517,6 @@ void handle_keyboard_key(struct wl_listener *listener, void *data) {
 	if (session_lock_focus_missing())
 		session_lock_focus_restore();
 
-	struct wlr_surface *last_surface =
-		server.seat->keyboard_state.focused_surface;
-	struct wlr_xdg_surface *xdg_surface =
-		last_surface ? wlr_xdg_surface_try_from_wlr_surface(last_surface)
-					 : NULL;
-	int32_t pass = 0;
-	bool hit_global = false;
-
 	if (!group->keyboard->xkb_state)
 		return;
 
@@ -773,20 +618,6 @@ void handle_keyboard_key(struct wl_listener *listener, void *data) {
 	if (handled)
 		return;
 
-
-
-
-	pass = (xdg_surface && xdg_surface->role != WLR_XDG_SURFACE_ROLE_POPUP) ||
-		   !last_surface
-		;
-	 
-	if (pass && syms)
-		hit_global = keyboard_process_global_keypress(
-			last_surface, group->keyboard, event, mods, syms[0], keycode);
-
-	if (hit_global) {
-		return;
-	}
 	if (!melonwc_im_keyboard_grab_forward_key(group, event)) {
 		
 		
@@ -837,102 +668,9 @@ void handle_keyboard_modifiers(struct wl_listener *listener, void *data) {
 
 	if (current != group->layout_index) {
 		group->layout_index = current;
-		printstatus(IPC_WATCH_KB_LAYOUT);
 	}
 }
 
-void reset_keyboard_layout(void) {
-	if (!server.keyboard_group || !server.keyboard_group->wlr_group ||
-		!server.seat) {
-		melonwc_error(true, WLR_ERROR, "Invalid keyboard group or seat");
-		return;
-	}
-
-	struct wlr_keyboard *keyboard = server.keyboard_group->keyboard;
-	if (!keyboard || !keyboard->keymap) {
-		melonwc_error(true, WLR_ERROR, "Invalid keyboard or keymap");
-		return;
-	}
-
-	
-	xkb_layout_index_t current = xkb_state_serialize_layout(
-		keyboard->xkb_state, XKB_STATE_LAYOUT_EFFECTIVE);
-	const int32_t num_layouts = xkb_keymap_num_layouts(keyboard->keymap);
-	if (num_layouts < 1) {
-		melonwc_error(true, WLR_INFO, "No layouts available");
-		return;
-	}
-
-	
-	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	if (!context) {
-		melonwc_error(true, WLR_ERROR, "Failed to create XKB context");
-		return;
-	}
-
-	struct xkb_keymap *new_keymap = xkb_keymap_new_from_names(
-		context, &config.xkb_rules, XKB_KEYMAP_COMPILE_NO_FLAGS);
-	if (!new_keymap) {
-		melonwc_error(true, WLR_ERROR,
-					"Failed to compile keymap (invalid layout?), keeping the "
-					"current keymap");
-		goto cleanup_context;
-	}
-
-	
-	const int32_t new_num_layouts = xkb_keymap_num_layouts(new_keymap);
-	if (new_num_layouts < 1) {
-		melonwc_error(true, WLR_ERROR, "New keymap has no layouts");
-		xkb_keymap_unref(new_keymap);
-		goto cleanup_context;
-	}
-
-	
-	if (current >= new_num_layouts) {
-		melonwc_error(true, WLR_INFO,
-					"Current layout index %u out of range for new keymap, "
-					"resetting to 0",
-					current);
-		current = 0;
-	}
-
-	
-	uint32_t depressed = keyboard->modifiers.depressed;
-	uint32_t latched = keyboard->modifiers.latched;
-	uint32_t locked_mods = keyboard->modifiers.locked;
-
-	wlr_keyboard_set_keymap(keyboard, new_keymap);
-
-	wlr_keyboard_notify_modifiers(keyboard, depressed, latched, locked_mods,
-								  current);
-	keyboard->modifiers.group = current; 
-
-	
-	wlr_seat_set_keyboard(server.seat, keyboard);
-	melonwc_seat_keyboard_notify_modifiers(server.seat, &keyboard->modifiers);
-
-	InputDevice *id;
-	wl_list_for_each(id, &server.input_devices, link) {
-		if (id->wlr_device->type != WLR_INPUT_DEVICE_KEYBOARD ||
-			id->standalone) {
-			 
-			continue;
-		}
-
-		struct wlr_keyboard *tkb = (struct wlr_keyboard *)id->device_data;
-
-		wlr_keyboard_set_keymap(tkb, keyboard->keymap);
-		wlr_keyboard_notify_modifiers(tkb, depressed, latched, locked_mods,
-									  current);
-		tkb->modifiers.group = current;
-	}
-
-	
-	xkb_keymap_unref(new_keymap);
-
-cleanup_context:
-	xkb_context_unref(context);
-}
 void handle_new_virtual_keyboard(struct wl_listener *listener, void *data) {
 	struct wlr_virtual_keyboard_v1 *kb = data;
 	
@@ -953,19 +691,8 @@ void handle_new_virtual_keyboard(struct wl_listener *listener, void *data) {
 	
 	
 	ConfigDeviceRule *rule = find_device_rule(&kb->keyboard.base);
-	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	struct xkb_keymap *keymap =
-		(rule && device_rule_has_keyboard_settings(rule))
-			? compile_rule_keymap(rule)
-			: (context ? xkb_keymap_new_from_names(context, &config.xkb_rules,
-												   XKB_KEYMAP_COMPILE_NO_FLAGS)
-					   : NULL);
-	if (keymap) {
-		wlr_keyboard_set_keymap(&kb->keyboard, keymap);
-		xkb_keymap_unref(keymap);
-	}
-	if (context)
-		xkb_context_unref(context);
+	if (config.keymap)
+		wlr_keyboard_set_keymap(&kb->keyboard, config.keymap);
 	wlr_keyboard_set_repeat_info(
 		&kb->keyboard,
 		rule && rule->repeat_rate != -1 ? rule->repeat_rate

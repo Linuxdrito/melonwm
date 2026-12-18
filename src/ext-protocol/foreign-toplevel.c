@@ -4,7 +4,7 @@
 #include "melonwc/layout/arrange.h"
 #include "melonwc/manage/client.h"
 #include "melonwc/manage/monitor.h"
-#include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_xdg_shell.h>
 

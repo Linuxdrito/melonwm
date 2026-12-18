@@ -15,8 +15,7 @@ void resize_tile_client(Client *gc, bool isdrag, int32_t offsetx,
 
 void check_size_per_valid(Client *c);
 
-void reset_size_per_mon(Monitor *m, double total_left_stack_weight,
-						double total_right_stack_weight,
+void reset_size_per_mon(Monitor *m, Client **clients, int32_t count,
 						double total_stack_weight, double total_master_weight,
 						int32_t master_num, int32_t stack_num);
 

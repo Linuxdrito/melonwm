@@ -7,14 +7,13 @@
 #include "melonwc/common/util.h"
 #include "melonwc/ext-protocol/text-input.h"
 #include "melonwc/input/pointer.h"
-#include "melonwc/ipc/ipc.h"
 #include "melonwc/layout/arrange.h"
 #include "melonwc/manage/client.h"
 #include "melonwc/manage/monitor.h"
-#include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
  
@@ -157,44 +156,6 @@ void arrange_layers(Monitor *m) {
 		arrange_layer(m, &m->layers[i], &usable_area, 0);
 }
 
-void iter_layer_scene_buffers(struct wlr_scene_buffer *buffer, int32_t sx,
-							  int32_t sy, void *user_data) {
-	struct wlr_scene_surface *scene_surface =
-		wlr_scene_surface_try_from_buffer(buffer);
-	if (!scene_surface) {
-		return;
-	}
-
-	LayerSurface *l = (LayerSurface *)user_data;
-
-	wlr_scene_node_set_enabled(&l->blur->node, true);
-	wlr_scene_blur_set_transparency_mask_source(l->blur, buffer);
-	wlr_scene_blur_set_size(l->blur, l->geom.width, l->geom.height);
-	wlr_scene_blur_set_should_only_blur_bottom_layer(
-		l->blur, layer_blur_uses_wallpaper(l));
-}
-
-bool layer_blur_uses_wallpaper(LayerSurface *l) {
-	if (!l || !l->layer_surface)
-		return false;
-	return config.blur_optimized ||
-		   blur_layer_on_wallpaper(layermap[l->layer_surface->current.layer]);
-}
-
-void layer_flush_blur_background(LayerSurface *l) {
-	if (!config.blur)
-		return;
-
-	
-	
-	if (l->layer_surface->current.layer ==
-		ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) {
-		if (l->mon) {
-			wlr_scene_optimized_blur_mark_dirty(l->mon->blur);
-		}
-	}
-}
-
 void handle_layer_surface_map(struct wl_listener *listener, void *data) {
 	LayerSurface *l = wl_container_of(listener, l, map);
 	struct wlr_layer_surface_v1 *layer_surface = l->layer_surface;
@@ -216,8 +177,6 @@ void handle_layer_surface_map(struct wl_listener *listener, void *data) {
 	l->no_animation = 0;
 	l->dirty = false;
 	l->shield_when_capture = false;
-	l->no_blur = 0;
-	l->shadow = NULL;
 	l->need_output_flush = true;
 	l->animation_type_open = ANIM_TYPE_UNSET;
 	l->animation_type_close = ANIM_TYPE_UNSET;
@@ -229,9 +188,7 @@ void handle_layer_surface_map(struct wl_listener *listener, void *data) {
 
 			r = &config.layer_rules[ji];
 			APPLY_INT_PROP(l, r, shield_when_capture);
-			APPLY_INT_PROP(l, r, no_blur);
 			APPLY_INT_PROP(l, r, no_animation);
-			APPLY_INT_PROP(l, r, no_shadow);
 			APPLY_INT_PROP(l, r, animation_type_open);
 			APPLY_INT_PROP(l, r, animation_type_close);
 		}
@@ -244,21 +201,6 @@ void handle_layer_surface_map(struct wl_listener *listener, void *data) {
 
 	wlr_scene_node_lower_to_bottom(&l->shield->node);
 	wlr_scene_node_set_enabled(&l->shield->node, false);
-
-	
-	if (layer_surface->current.layer != ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM &&
-		layer_surface->current.layer != ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) {
-		if (layer_surface->current.exclusive_zone == 0) {
-			l->shadow = wlr_scene_shadow_create(
-				l->scene, 0, 0, config.border_radius, config.shadows_blur,
-				config.shadowscolor);
-			wlr_scene_node_lower_to_bottom(&l->shadow->node);
-			wlr_scene_node_set_enabled(&l->shadow->node, true);
-		}
-
-		l->blur = wlr_scene_blur_create(l->scene, 0, 0);
-		wlr_scene_node_lower_to_bottom(&l->blur->node);
-	}
 
 	
 	if (config.animations && config.layer_animations && !l->no_animation) {
@@ -275,7 +217,6 @@ void handle_layer_surface_map(struct wl_listener *listener, void *data) {
 	
 	arrange_layers(l->mon);
 	reset_exclusive_layers_focus(l->mon);
-	printstatus(IPC_WATCH_LAST_OPEN_SURFACE);
 }
 
 void handle_layer_surface_commit(struct wl_listener *listener, void *data) {
@@ -346,21 +287,6 @@ void handle_layer_surface_commit(struct wl_listener *listener, void *data) {
 			l->need_output_flush = true;
 		}
 	}
-
-	if (config.blur && config.blur_layer) {
-
-		if (!l->no_blur &&
-			layer_surface->current.layer != ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM &&
-			layer_surface->current.layer !=
-				ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND &&
-			l->blur) {
-
-			wlr_scene_node_for_each_buffer(&l->scene->node,
-										   iter_layer_scene_buffers, l);
-		}
-	}
-
-	layer_flush_blur_background(l);
 
 	if (layer_surface->current.committed == 0 && !mapped_changed) {
 		 
@@ -606,10 +532,5 @@ void handle_layer_surface_unmap(struct wl_listener *listener, void *data) {
 	reset_exclusive_layers_focus(l->mon);
 
 	pointer_process_motion(0, NULL, 0, 0, 0, 0);
-	layer_flush_blur_background(l);
-	if (l->shadow) {
-		wlr_scene_node_destroy(&l->shadow->node);
-		l->shadow = NULL;
-	}
 	l->being_unmapped = false;
 }

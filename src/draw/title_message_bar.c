@@ -6,7 +6,7 @@
 #include "melonwc/manage/monitor.h"
 #include "melonwc/switcher/switcher.h"
 #include <glib.h>
-#include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_scene.h>
 #include <string.h>
 
 static char *title_message_bar_text(Client *c) {

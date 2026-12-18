@@ -5,7 +5,7 @@
 #include "melonwc/draw/title-message-bar.h"
 #include "melonwc/manage/client.h"
 #include "melonwc/manage/monitor.h"
-#include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_alpha_modifier_v1.h>
 #include <wlr/types/wlr_color_management_v1.h>
 #include <wlr/types/wlr_color_representation_v1.h>

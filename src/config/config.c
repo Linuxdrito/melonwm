@@ -83,11 +83,13 @@ void config_init(void) {
 	config.xkb_rules.model = config.xkb_rules_model;
 	strcpy(config.keymode, "default");
 
-	create_config_keymap();
-
 	if (config.keymap != NULL) {
 		xkb_keymap_unref(config.keymap);
 		config.keymap = NULL;
+	}
+
+	if (config.ctx == NULL) {
+		config.ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
 	}
 
 	if (config.ctx != NULL) {
@@ -133,13 +135,15 @@ void config_init(void) {
 	}
 
 	for (int32_t i = 0; i < config.window_rules_count; i++) {
-		ConfigWinRule *rule = &config.window_rules[i];
-
-		if (rule->globalkeybinding.mod != 0) {
-			resolve_keybinding_layout(config.keymap,
-									  &rule->globalkeybinding);
-		}
+		regex_precompile(config.window_rules[i].id);
+		regex_precompile(config.window_rules[i].title);
 	}
+	for (int32_t i = 0; i < config.layer_rules_count; i++)
+		regex_precompile(config.layer_rules[i].layer_name);
+	for (int32_t i = 0; i < config.monitor_rules_count; i++)
+		regex_precompile(config.monitor_rules[i].name);
+	for (int32_t i = 0; i < config.tag_rules_count; i++)
+		regex_precompile(config.tag_rules[i].monitor_name);
 
 	override_config();
 }
@@ -214,8 +218,6 @@ void override_config(void) {
 	config.cursor_size = CLAMP_INT(config.cursor_size, 4, 512);
 	config.no_border_when_single =
 		CLAMP_INT(config.no_border_when_single, 0, 1);
-	config.no_radius_when_single =
-		CLAMP_INT(config.no_radius_when_single, 0, 1);
 	config.cursor_hide_timeout =
 		CLAMP_INT(config.cursor_hide_timeout, 0, 36000);
 	config.cursor_hide_on_keypress =
@@ -311,38 +313,12 @@ void override_config(void) {
 	config.group_bar_button_margin =
 		CLAMP_INT(config.group_bar_button_margin, 0, 50);
 	config.smartgaps = CLAMP_INT(config.smartgaps, 0, 1);
-	config.blur = CLAMP_INT(config.blur, 0, 1);
-	config.blur_layer = CLAMP_INT(config.blur_layer, 0, 1);
-	config.blur_optimized = CLAMP_INT(config.blur_optimized, 0, 1);
-	config.border_radius = CLAMP_INT(config.border_radius, 0, 100);
-	config.blur_params.num_passes =
-		CLAMP_INT(config.blur_params.num_passes, 0, 10);
-	config.blur_params.radius = CLAMP_INT(config.blur_params.radius, 0, 100);
-	config.blur_params.noise = CLAMP_FLOAT(config.blur_params.noise, 0, 1);
-	config.blur_params.brightness =
-		CLAMP_FLOAT(config.blur_params.brightness, 0, 2);
-	config.blur_params.contrast =
-		CLAMP_FLOAT(config.blur_params.contrast, 0, 2);
-	config.blur_params.saturation =
-		CLAMP_FLOAT(config.blur_params.saturation, 0, 2);
-	config.shadows = CLAMP_INT(config.shadows, 0, 1);
-	config.shadow_only_floating = CLAMP_INT(config.shadow_only_floating, 0, 1);
-	config.layer_shadows = CLAMP_INT(config.layer_shadows, 0, 1);
-	config.shadows_size = CLAMP_INT(config.shadows_size, 0, 100);
-	config.shadows_blur = CLAMP_INT(config.shadows_blur, 0, 100);
-	config.shadows_position_x =
-		CLAMP_INT(config.shadows_position_x, -1000, 1000);
-	config.shadows_position_y =
-		CLAMP_INT(config.shadows_position_y, -1000, 1000);
 	config.focused_opacity = CLAMP_FLOAT(config.focused_opacity, 0.0f, 1.0f);
 	config.unfocused_opacity =
 		CLAMP_FLOAT(config.unfocused_opacity, 0.0f, 1.0f);
-	config.dim_enable = CLAMP_INT(config.dim_enable, 0, 1);
 
 	config.groupbardata.border_width =
 		CLAMP_INT(config.groupbardata.border_width, 0, 100);
-	config.groupbardata.corner_radius =
-		CLAMP_INT(config.groupbardata.corner_radius, 0, 100);
 	config.groupbardata.padding_x =
 		CLAMP_INT(config.groupbardata.padding_x, 0, 100);
 	config.groupbardata.padding_y =
@@ -350,8 +326,6 @@ void override_config(void) {
 
 	config.title_message_bardata.border_width =
 		CLAMP_INT(config.title_message_bardata.border_width, 0, 100);
-	config.title_message_bardata.corner_radius =
-		CLAMP_INT(config.title_message_bardata.corner_radius, 0, 100);
 	config.title_message_bardata.padding_x =
 		CLAMP_INT(config.title_message_bardata.padding_x, 0, 100);
 	config.title_message_bardata.padding_y =
@@ -359,8 +333,6 @@ void override_config(void) {
 
 	config.tabbardata.border_width =
 		CLAMP_INT(config.tabbardata.border_width, 0, 100);
-	config.tabbardata.corner_radius =
-		CLAMP_INT(config.tabbardata.corner_radius, 0, 100);
 	config.tabbardata.padding_x =
 		CLAMP_INT(config.tabbardata.padding_x, 0, 100);
 	config.tabbardata.padding_y =

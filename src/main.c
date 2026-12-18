@@ -9,7 +9,6 @@
 #include "melonwc/config/parse.h"
 #include "melonwc/dispatch/bind.h"
 #include "melonwc/draw/text-node.h"
-#include "melonwc/ext-protocol/ext-workspace.h"
 #include "melonwc/ext-protocol/foreign-toplevel.h"
 #include "melonwc/ext-protocol/hdr.h"
 #include "melonwc/ext-protocol/tearing.h"
@@ -25,16 +24,13 @@
 #include "melonwc/layout/arrange.h"
 #include "melonwc/manage/misc.h"
 #include "melonwc/manage/monitor.h"
+#include "melonwc/manage/wallpaper.h"
 #include "wlr/util/box.h"
 #include <fcntl.h>
 #include <getopt.h>
 #include <libinput.h>
 #include <limits.h>
 #include <pthread.h>
-#include <scenefx/render/fx_renderer/fx_renderer.h>
-#include <scenefx/types/fx/blur_data.h>
-#include <scenefx/types/fx/clipped_region.h>
-#include <scenefx/types/wlr_scene.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -91,6 +87,7 @@
 #include <wlr/types/wlr_pointer_gestures_v1.h>
 #include <wlr/types/wlr_presentation_time.h>
 #include <wlr/types/wlr_primary_selection.h>
+#include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_primary_selection_v1.h>
 #include <wlr/types/wlr_relative_pointer_v1.h>
 #include <wlr/types/wlr_screencopy_v1.h>
@@ -125,6 +122,23 @@ void unset_activation_env(void);
  
 
 static struct rlimit original_nofile_rlimit = {0};
+static struct wl_event_source *cursor_init_source = NULL;
+
+static int32_t init_cursor_timer(void *data) {
+	(void)data;
+	if (cursor_init_source) {
+		wl_event_source_remove(cursor_init_source);
+		cursor_init_source = NULL;
+	}
+	wlr_cursor_set_xcursor(server.cursor, server.cursor_manager, "left_ptr");
+	pointer_cursor_activity();
+	return 0;
+}
+
+static void wallpaper_init_idle(void *data) {
+	(void)data;
+	wallpaper_init();
+}
 
 static void restore_nofile_limit(void) {
 	if (original_nofile_rlimit.rlim_cur == 0)
@@ -176,8 +190,6 @@ static void restore_child_signals(void) {
 }
 
 void cleanup_listeners(void) {
-	wl_list_remove(&server.ext_workspace_commit_listener.link);
-	wl_list_remove(&server.print_status_listener.link);
 	wl_list_remove(&server.cursor_axis_listener.link);
 	wl_list_remove(&server.cursor_button_listener.link);
 	wl_list_remove(&server.cursor_frame_listener.link);
@@ -228,10 +240,17 @@ void cleanup_listeners(void) {
 void cleanup(void) {
 	server.allow_frame_scheduling = false;
 
+	if (cursor_init_source) {
+		wl_event_source_remove(cursor_init_source);
+		cursor_init_source = NULL;
+	}
+
 	unset_activation_env();
 
 	ipc_cleanup();
 	cleanup_listeners();
+	wallpaper_fini();
+	regex_cache_fini();
 
 	wl_display_destroy_clients(server.display);
 	if (server.child_pid > 0) {
@@ -266,7 +285,7 @@ static char *env_vars[] = {
 	"XDG_SESSION_TYPE",
 	"XCURSOR_THEME",
 	"XCURSOR_SIZE",
-	"MELONWC_INSTANCE_SIGNATURE",
+	"MELONWC_WORKSPACE_SOCKET",
 	NULL,
 };
 
@@ -292,24 +311,6 @@ void set_activation_env() {
 	spawn(&(Arg){.v = cmd1});
 	free(cmd1);
 
-	 
-
-
-
-
-
-	const char *action = "import-environment";
-	char *cmd2 = string_printf("systemctl --user %s %s; "
-							   "systemctl --user --no-block start "
-							   "melonwc-session.target",
-							   action, env_keys);
-	if (!cmd2) {
-		melonwc_error(true, WLR_ERROR, "Failed to allocate command string");
-		goto cleanup;
-	}
-	spawn_shell(&(Arg){.v = cmd2});
-	free(cmd2);
-
 cleanup:
 	free(env_keys);
 }
@@ -324,34 +325,11 @@ void unset_activation_env(void) {
 
 	melonwc_error(true, WLR_INFO, "Clearing dbus execution environment");
 
-	char *env_keys = join_strings(env_vars, " ");
 	char *env_unset_keys = join_strings_with_suffix(env_vars, "=", " ");
-	if (!env_keys || !env_unset_keys) {
+	if (!env_unset_keys) {
 		melonwc_error(true, WLR_ERROR, "Failed to allocate command string");
 		goto cleanup;
 	}
-
-	 
-
-
-
-	char *cmd0 = string_printf(
-		"systemctl --user --no-block stop graphical-session.target");
-	if (!cmd0) {
-		melonwc_error(true, WLR_ERROR, "Failed to allocate command string");
-		goto cleanup;
-	}
-	spawn_shell(&(Arg){.v = cmd0});
-	free(cmd0);
-
-	char *cmd1 =
-		string_printf("systemctl --user unset-environment %s", env_keys);
-	if (!cmd1) {
-		melonwc_error(true, WLR_ERROR, "Failed to allocate command string");
-		goto cleanup;
-	}
-	spawn_shell(&(Arg){.v = cmd1});
-	free(cmd1);
 
 	char *cmd2 =
 		string_printf("dbus-update-activation-environment %s", env_unset_keys);
@@ -363,19 +341,10 @@ void unset_activation_env(void) {
 	free(cmd2);
 
 cleanup:
-	free(env_keys);
 	free(env_unset_keys);
 }
 
 void run(char *startup_cmd, int readiness_fd) {
-	 
-	const char *socket = wl_display_add_socket_auto(server.display);
-	if (!socket)
-		die("startup: display_add_socket_auto");
-	setenv("WAYLAND_DISPLAY", socket, 1);
-
-	 
-
 	if (!wlr_backend_start(server.backend))
 		die("startup: backend_start");
 
@@ -406,7 +375,6 @@ void run(char *startup_cmd, int readiness_fd) {
 	if (fd_set_nonblock(STDOUT_FILENO) < 0)
 		close(STDOUT_FILENO);
 
-	printstatus(IPC_WATCH_ARRANGGE);
 
 	 
 
@@ -415,22 +383,16 @@ void run(char *startup_cmd, int readiness_fd) {
 
 	wlr_cursor_warp_closest(server.cursor, NULL, server.cursor->x,
 							server.cursor->y);
-	wlr_cursor_set_xcursor(server.cursor, server.cursor_manager, "left_ptr");
-	pointer_cursor_activity();
-
-	set_activation_env();
-
-	run_exec();
-	run_exec_once();
-
-	 
-
-
+	cursor_init_source = wl_event_loop_add_timer(
+		server.event_loop, init_cursor_timer, NULL);
+	wl_event_source_timer_update(cursor_init_source, 5);
 
 	if (readiness_fd > 2) {
 		write(readiness_fd, "\n", 1);
 		close(readiness_fd);
 	}
+
+	wl_event_loop_add_idle(server.event_loop, wallpaper_init_idle, NULL);
 
 	 
 
@@ -476,9 +438,15 @@ void setup(void) {
 	wl_display_set_default_max_buffer_size(server.display, 1024 * 1024);
 	wl_display_set_global_filter(server.display, melonwc_global_filter, NULL);
 
+	const char *socket = wl_display_add_socket_auto(server.display);
+	if (!socket)
+		die("startup: display_add_socket_auto");
+
 	server.event_loop = wl_display_get_event_loop(server.display);
 
 	ipc_init(server.event_loop);
+	set_xcursor_env();
+	xdg_activation_init();
 
 	server.tablet_manager = wlr_tablet_v2_create(server.display);
 	 
@@ -503,7 +471,7 @@ void setup(void) {
 	 
 	server.scene = wlr_scene_create();
 	server.root_bg =
-		wlr_scene_rect_create(&server.scene->tree, 0, 0, config.rootcolor);
+		wlr_scene_rect_create(&server.scene->tree, 0, 0, (float[4]){0.0f, 0.0f, 0.0f, 0.0f});
 	for (i = 0; i < NUM_LAYERS; i++) {
 		server.layers_wrap[i] = wlr_scene_tree_create(&server.scene->tree);
 		server.layers[i] = wlr_scene_tree_create(server.layers_wrap[i]);
@@ -513,8 +481,13 @@ void setup(void) {
 							   &server.layers_wrap[LyrBlock]->node);
 
 	 
-	if (!(server.renderer = fx_renderer_create(server.backend)))
+	if (!(server.renderer = wlr_renderer_autocreate(server.backend)))
 		die("couldn't create renderer");
+
+	setenv("WAYLAND_DISPLAY", socket, 1);
+	set_activation_env();
+	run_exec();
+	run_exec_once();
 
 	if (server.renderer->features.input_color_transform) {
 		const enum wp_color_manager_v1_render_intent render_intents[] = {
@@ -609,15 +582,10 @@ void setup(void) {
 	wlr_ext_data_control_manager_v1_create(server.display, 1);
 	wlr_fixes_create(server.display, 1);
 
-	wl_signal_init(&server.print_status_signal);
-	wl_signal_add(&server.print_status_signal, &server.print_status_listener);
-
 	server.ext_image_copy_capture_manager =
 		wlr_ext_image_copy_capture_manager_v1_create(server.display, 1);
 	wl_signal_add(&server.ext_image_copy_capture_manager->events.new_session,
 				  &server.ext_image_copy_capture_manager_new_session_listener);
-
-	xdg_activation_init();
 
 	wlr_scene_set_gamma_control_manager_v1(
 		server.scene, wlr_gamma_control_manager_v1_create(server.display));
@@ -722,14 +690,6 @@ void setup(void) {
 
 	server.cursor = wlr_cursor_create();
 	wlr_cursor_attach_output_layout(server.cursor, server.output_layout);
-
-	 
-
-
-
-
-
-	set_xcursor_env();
 
 	server.cursor_manager =
 		wlr_xcursor_manager_create(config.cursor_theme, config.cursor_size);
@@ -852,11 +812,6 @@ void setup(void) {
 	wl_signal_add(&server.output_manager->events.test,
 				  &server.output_manager_test_listener);
 
-	wlr_scene_set_blur_data(
-		server.scene, config.blur_params.num_passes, config.blur_params.radius,
-		config.blur_params.noise, config.blur_params.brightness,
-		config.blur_params.contrast, config.blur_params.saturation);
-
 	 
 	server.input_method_manager =
 		wlr_input_method_manager_v2_create(server.display);
@@ -885,7 +840,6 @@ void setup(void) {
 	wlr_xdg_foreign_v2_create(server.display, foreign_registry);
 
 	
-	workspaces_init();
 }
 
 int32_t main(int32_t argc, char *argv[]) {

@@ -75,17 +75,9 @@ void keyboard_mark_bound_key(uint32_t keycode);
 void keyboard_unmark_bound_key(uint32_t keycode);
 bool keyboard_is_bound_key(uint32_t keycode);
 
-bool keyboard_process_global_keypress(struct wlr_surface *last_surface,
-									  struct wlr_keyboard *keyboard,
-									  struct wlr_keyboard_key_event *event,
-									  uint32_t mods, xkb_keysym_t keysym,
-									  uint32_t keycode);
-
 void handle_keyboard_key(struct wl_listener *listener, void *data);
 
 void handle_keyboard_modifiers(struct wl_listener *listener, void *data);
-
-void reset_keyboard_layout(void);
 
 void handle_keyboard_shortcuts_inhibit_new_inhibitor(
 	struct wl_listener *listener, void *data);

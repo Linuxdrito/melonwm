@@ -5,14 +5,12 @@
 #include "melonwc/common/util.h"
 #include "melonwc/config/parse.h"
 #include "melonwc/draw/title-message-bar.h"
-#include "melonwc/ext-protocol/ext-workspace.h"
 #include "melonwc/ext-protocol/foreign-toplevel.h"
 #include "melonwc/ext-protocol/xdg-activation.h"
 #include "melonwc/input/device.h"
 #include "melonwc/input/keyboard.h"
 #include "melonwc/input/pointer.h"
 #include "melonwc/input/seat.h"
-#include "melonwc/ipc/ipc.h"
 #include "melonwc/layout/arrange.h"
 #include "melonwc/layout/layout.h"
 #include "melonwc/layout/tag_ratio.h"
@@ -886,7 +884,6 @@ int32_t set_key_mode(const Arg *arg) {
 	} else {
 		server.key_mode.isdefault = false;
 	}
-	printstatus(IPC_WATCH_KEYMODE);
 	return 1;
 }
 
@@ -1096,9 +1093,28 @@ int32_t center_window(const Arg *arg) {
 	return 0;
 }
 
+static bool shell_command_is_simple(const char *cmd) {
+	if (!cmd || !*cmd)
+		return false;
+
+	for (const char *p = cmd; *p; p++) {
+		unsigned char c = (unsigned char)*p;
+		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+			(c >= '0' && c <= '9') || c == ' ' || c == '/' || c == '.' ||
+			c == '_' || c == '-' || c == '+' || c == '=' || c == ':' ||
+			c == ',' || c == '%' || c == '@')
+			continue;
+		return false;
+	}
+	return true;
+}
+
 int32_t spawn_shell(const Arg *arg) {
 	if (!arg->v)
 		return 0;
+
+	if (shell_command_is_simple(arg->v))
+		return spawn(arg);
 
 	
 	const char *activation_token = xdg_activation_v1_export_token();
@@ -1251,7 +1267,6 @@ int32_t switch_keyboard_layout(const Arg *arg) {
 									  next);
 	}
 
-	printstatus(IPC_WATCH_KB_LAYOUT);
 	return 0;
 }
 
@@ -1725,7 +1740,6 @@ int32_t toggle_tag(const Arg *arg) {
 		client_focus(client_focus_top(server.selected_monitor), 1);
 		arrange(server.selected_monitor, false, false);
 	}
-	printstatus(IPC_WATCH_ARRANGGE);
 	return 0;
 }
 
@@ -1749,7 +1763,6 @@ void toggle_view_on_monitor(const Arg *arg, Monitor *m) {
 		client_focus(client_focus_top(m), 1);
 		arrange(m, false, true);
 	}
-	printstatus(IPC_WATCH_ARRANGGE);
 }
 
 int32_t toggle_view(const Arg *arg) {
@@ -2010,7 +2023,6 @@ int32_t combo_view(const Arg *arg) {
 		client_switch_view(&(Arg){.ui = newtags}, true);
 	}
 
-	printstatus(IPC_WATCH_ARRANGGE);
 	return 0;
 }
 

@@ -11,8 +11,6 @@ struct ivec2 compute_edge_offsets(Client *c);
 void client_actual_size(Client *client, int32_t *width, int32_t *height);
 void set_rect_size(struct wlr_scene_rect *rect, int32_t width, int32_t height);
 
-struct fx_corner_radii set_client_corner_location(Client *client);
-
 bool is_horizontal_stack_layout(Monitor *monitor);
 bool is_horizontal_right_stack_layout(Monitor *monitor);
 
@@ -23,12 +21,9 @@ void scene_buffer_apply_effect(struct wlr_scene_buffer *buffer, int32_t sx,
 							   int32_t sy, void *data);
 void buffer_set_effect(Client *c, BufferData data);
 
-void client_draw_shadow(Client *c, struct ivec2 offsets);
 void client_draw_group_bar(Client *c, struct ivec2 offsets);
 void global_draw_group_bar(Client *c, int32_t x, int32_t y, int32_t width,
 						   int32_t height);
-void client_draw_dim(Client *c, struct ivec2 clip_box);
-void client_draw_blur(Client *c, struct ivec2 clip_box);
 void client_draw_split_border(Client *c, bool hit_no_border,
 							  struct ivec2 offsets);
 void client_draw_border(Client *c, struct ivec2 offsets);

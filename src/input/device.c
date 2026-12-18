@@ -33,8 +33,6 @@ void handle_input_device_destroy(struct wl_listener *listener, void *data) {
 		input_dev->device_data = NULL;
 	}
 
-	if (input_dev->wlr_device->type == WLR_INPUT_DEVICE_KEYBOARD)
-		wl_list_remove(&input_dev->key_watch.link);
 	wl_list_remove(&input_dev->link);
 	wl_list_remove(&input_dev->destroy_listener.link);
 	free(input_dev);

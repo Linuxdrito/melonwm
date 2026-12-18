@@ -12,7 +12,6 @@
 #include "melonwc/input/keyboard.h"
 #include "melonwc/input/pointer.h"
 #include "melonwc/input/seat.h"
-#include "melonwc/ipc/ipc.h"
 #include "melonwc/layout/arrange.h"
 #include "melonwc/layout/layout.h"
 #include "melonwc/layout/tag_ratio.h"
@@ -23,10 +22,6 @@
 #include "melonwc/manage/tab.h"
 #include "melonwc/switcher/switcher.h"
 #include <fcntl.h>
-#include <scenefx/render/fx_renderer/fx_renderer.h>
-#include <scenefx/types/fx/blur_data.h>
-#include <scenefx/types/fx/clipped_region.h>
-#include <scenefx/types/wlr_scene.h>
 #include <unistd.h>
 #include <wlr/types/wlr_alpha_modifier_v1.h>
 #include <wlr/types/wlr_buffer.h>
@@ -41,6 +36,7 @@
 #include <wlr/types/wlr_linux_drm_syncobj_v1.h>
 #include <wlr/types/wlr_pointer_constraints_v1.h>
 #include <wlr/types/wlr_presentation_time.h>
+#include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/types/wlr_xcursor_manager.h>
@@ -268,16 +264,12 @@ void client_send_close(Client *c) {
 		wlr_xdg_toplevel_send_close(c->xdg->toplevel);
 }
 void client_set_border_color(Client *c, const float color[4]) {
-	wlr_scene_rect_set_color(c->border, color);
+	for (int i = 0; i < 4; i++)
+		wlr_scene_rect_set_color(c->border[i], color);
 }
 
-void client_set_state_colors(Client *c, const float border_color[4],
-							 const float dim_color[4]) {
+void client_set_state_colors(Client *c, const float border_color[4]) {
 	client_set_border_color(c, border_color);
-
-	if (c->dim_node) {
-		melonwc_dim_node_set_color(c->dim_node, dim_color);
-	}
 }
 
 static void client_notify_fullscreen(Client *c, int32_t fullscreen) {
@@ -789,15 +781,6 @@ float *get_border_color(Client *c) {
 	}
 }
 
-float *get_dim_color(Client *c) {
-
-	if (server.selected_monitor && server.selected_monitor->sel == c) {
-		return config.dim_focused_color;
-	} else {
-		return config.dim_unfocused_color;
-	}
-}
-
 int32_t is_single_bit_set(uint32_t x) { return x && !(x & (x - 1)); }
 
 bool client_only_in_one_tag(Client *c) {
@@ -854,96 +837,6 @@ Client *get_focused_stack_client(Client *sc, Client *custom_focus_client) {
 	return sc;
 }
 
-void reset_fixed_rule_properties(Client *c) {
-	if (!c)
-		return;
-
-	c->isterm = 0;
-	c->allow_csd = 0;
-	c->force_fakemaximize = 0;
-	c->force_tiled_state = 1;
-	c->force_tearing = 0;
-	c->no_swallow = 0;
-	c->confine_pointer = 0;
-	c->stayfocused = 0;
-	c->no_focus = 0;
-	c->no_fade_in = 0;
-	c->no_fade_out = 0;
-	c->no_force_center = 0;
-	c->no_border = 0;
-	c->no_shadow = 0;
-	c->no_radius = 0;
-	c->no_animation = 0;
-	c->isopensilent = 0;
-	c->istagsilent = 0;
-	c->shield_when_capture = 0;
-	c->ignore_maximize = 1;
-	c->ignore_minimize = 1;
-	c->no_size_hint = 0;
-	c->idleinhibit_when_focus = 0;
-	c->vrr_only_fullscreen = 0;
-	c->force_render = 0;
-	c->activation_bypass = 0;
-	c->no_blur = 0;
-	c->allow_shortcuts_inhibit = SHORTCUTS_INHIBIT_ENABLE;
-	c->focused_opacity = config.focused_opacity;
-	c->unfocused_opacity = config.unfocused_opacity;
-	c->animation_type_open = ANIM_TYPE_UNSET;
-	c->animation_type_close = ANIM_TYPE_UNSET;
-}
-
-void apply_fixed_rule_properties(Client *c, const ConfigWinRule *r) {
-	APPLY_INT_PROP(c, r, isterm);
-	APPLY_INT_PROP(c, r, allow_csd);
-	APPLY_INT_PROP(c, r, force_fakemaximize);
-	APPLY_INT_PROP(c, r, force_tiled_state);
-	APPLY_INT_PROP(c, r, force_tearing);
-	APPLY_INT_PROP(c, r, no_swallow);
-	APPLY_INT_PROP(c, r, confine_pointer);
-	APPLY_INT_PROP(c, r, no_focus);
-	APPLY_INT_PROP(c, r, no_fade_in);
-	APPLY_INT_PROP(c, r, no_fade_out);
-	APPLY_INT_PROP(c, r, no_force_center);
-	APPLY_INT_PROP(c, r, stayfocused);
-	APPLY_INT_PROP(c, r, no_border);
-	APPLY_INT_PROP(c, r, no_shadow);
-	APPLY_INT_PROP(c, r, no_radius);
-	APPLY_INT_PROP(c, r, no_animation);
-	APPLY_INT_PROP(c, r, isopensilent);
-	APPLY_INT_PROP(c, r, istagsilent);
-	APPLY_INT_PROP(c, r, shield_when_capture);
-	APPLY_INT_PROP(c, r, ignore_maximize);
-	APPLY_INT_PROP(c, r, ignore_minimize);
-	APPLY_INT_PROP(c, r, no_size_hint);
-	APPLY_INT_PROP(c, r, idleinhibit_when_focus);
-	APPLY_INT_PROP(c, r, vrr_only_fullscreen);
-	APPLY_INT_PROP(c, r, force_render);
-	APPLY_INT_PROP(c, r, activation_bypass);
-	APPLY_INT_PROP(c, r, no_blur);
-	APPLY_INT_PROP(c, r, allow_shortcuts_inhibit);
-
-	APPLY_FLOAT_PROP(c, r, focused_opacity);
-	APPLY_FLOAT_PROP(c, r, unfocused_opacity);
-
-	APPLY_INT_PROP(c, r, animation_type_open);
-	APPLY_INT_PROP(c, r, animation_type_close);
-}
-
-void apply_runtime_rule_properties(Client *c, const ConfigWinRule *r) {
-	APPLY_INT_PROP(c, r, isfloating);
-	APPLY_INT_PROP(c, r, isfullscreen);
-	APPLY_INT_PROP(c, r, ismaximizescreen);
-	APPLY_INT_PROP(c, r, isfakefullscreen);
-	APPLY_INT_PROP(c, r, isnamedscratchpad);
-	APPLY_INT_PROP(c, r, isglobal);
-	APPLY_INT_PROP(c, r, isoverlay);
-	APPLY_INT_PROP(c, r, isunglobal);
-}
-
-void apply_initial_rule_properties(Client *c, const ConfigWinRule *r) {
-	apply_fixed_rule_properties(c, r);
-	apply_runtime_rule_properties(c, r);
-}
 void set_float_malposition(Client *tc) {
 	Client *c = NULL;
 	int32_t x, y, offset, xreverse, yreverse;
@@ -1009,15 +902,12 @@ void check_match_tag_floating_rule(Client *c, Monitor *mon) {
 }
 
 void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
-	 
 	const char *appid, *title;
 	uint32_t i, newtags = 0;
 	ConfigWinRule *r;
-	Monitor *m = NULL;
 	Client *fc = NULL;
 	Client *parent = NULL;
 	Monitor *fs_mon = NULL;
-	bool rule_set_mon = false;
 
 	if (!c)
 		return;
@@ -1029,80 +919,23 @@ void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
 
 	c->isfloating = client_is_float_type(c) || parent;
 
-
 	if (!(appid = client_get_appid(c)))
 		appid = broken;
 	if (!(title = client_get_title(c)))
 		title = broken;
 
 	for (i = 0; i < config.window_rules_count; i++) {
-
 		r = &config.window_rules[i];
-
-		
 		if (!is_window_rule_matches(r, appid, title))
 			continue;
-
-		if (r->is_once && r->is_once_applied) {
-			continue;
-		}
-
-		if (r->is_once &&
-			(!c->xdg->initial_commit)) {
-			r->is_once_applied = 1;
-		}
-
-		
-		apply_initial_rule_properties(c, r);
-
-		
-		if (r->tags) {
-			newtags |= r->tags;
-		} else if (parent) {
-			newtags = parent->tags;
-		}
-
-		
-		wl_list_for_each(m, &server.monitors, link) {
-			if (match_monitor_spec(r->monitor, m)) {
-				mon = m;
-				rule_set_mon = true;
-			}
-		}
-
-		if (c->isnamedscratchpad) {
-			c->isfloating = 1;
-		}
-
-	
-
-		if (r->width > 1)
-			c->float_geom.width = r->width;
-		else if (r->width > 0 && r->width <= 1)
-			c->float_geom.width = round(mon->m.width * r->width);
-		if (r->height > 1)
-			c->float_geom.height = r->height;
-		else if (r->height > 0 && r->height <= 1)
-			c->float_geom.height = round(mon->m.height * r->height);
-
-		if (r->width > 0 || r->height > 0) {
-			c->iscustomsize = 1;
-		}
-
-		if (r->offsetx || r->offsety) {
-			c->iscustompos = 1;
-			c->float_geom = c->geom = client_center_geometry(
-				c, mon, c->float_geom, r->offsetx, r->offsety);
-		}
-		if (c->isfloating) {
-			c->geom = c->float_geom.width > 0 && c->float_geom.height > 0
-						  ? c->float_geom
-						  : c->geom;
-		}
+		if (r->focused_opacity > 0.0f)
+			c->focused_opacity = r->focused_opacity;
+		if (r->unfocused_opacity > 0.0f)
+			c->unfocused_opacity = r->unfocused_opacity;
 	}
 
-	if (!rule_set_mon && client_wants_fullscreen(c) && !c->isfullscreen &&
-		c->xdg && c->xdg->toplevel) {
+	if (client_wants_fullscreen(c) && !c->isfullscreen && c->xdg &&
+		c->xdg->toplevel) {
 		struct wlr_output *fsout =
 			c->xdg->toplevel->requested.fullscreen_output;
 		if (fsout)
@@ -1361,7 +1194,6 @@ void handle_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 }
 
 void init_client_properties(Client *c) {
-	c->blur_opacity = 1.0f;
 	c->is_group_focus = false;
 	c->group_prev = NULL;
 	c->group_next = NULL;
@@ -1374,7 +1206,6 @@ void init_client_properties(Client *c) {
 	c->is_surface_hidden = false;
 	c->group_bar = NULL;
 	c->tab_bar = NULL;
-	c->dim_node = NULL;
 	c->drop_direction = UNDIR;
 	c->enable_drop_area_draw = false;
 	c->isfocusing = false;
@@ -1386,7 +1217,6 @@ void init_client_properties(Client *c) {
 	c->istagsilent = 0;
 	c->no_swallow = 0;
 	c->isterm = 0;
-	c->no_blur = 0;
 	c->tearing_hint = 0;
 	c->pid = 0;
 	c->swallowdby = NULL;
@@ -1409,6 +1239,8 @@ void init_client_properties(Client *c) {
 	c->is_clip_to_hide = 0;
 	c->isurgent = 0;
 	c->need_output_flush = 0;
+	c->focus_opacity_dirty = true;
+	c->opacity_needs_apply = true;
 	c->is_pending_open_animation = true;
 	c->drag_to_tile = false;
 	c->scratchpad_switching_mon = false;
@@ -1422,8 +1254,6 @@ void init_client_properties(Client *c) {
 	c->no_force_center = 0;
 	c->no_border = 0;
 	c->no_size_hint = 0;
-	c->no_radius = 0;
-	c->no_shadow = 0;
 	c->ignore_maximize = 1;
 	c->ignore_minimize = 1;
 	c->iscustomsize = 0;
@@ -1457,10 +1287,6 @@ void init_client_properties(Client *c) {
 		   sizeof(c->opacity_animation.initial_border_color));
 	memcpy(c->opacity_animation.current_border_color, config.bordercolor,
 		   sizeof(c->opacity_animation.current_border_color));
-	memcpy(c->opacity_animation.initial_dim_color, config.dim_unfocused_color,
-		   sizeof(c->opacity_animation.initial_dim_color));
-	memcpy(c->opacity_animation.current_dim_color, config.dim_unfocused_color,
-		   sizeof(c->opacity_animation.current_dim_color));
 	c->opacity_animation.initial_opacity = c->unfocused_opacity;
 	c->opacity_animation.current_opacity = c->unfocused_opacity;
 	c->animation.tagining = false;
@@ -1533,7 +1359,6 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 
 	client_add_group_bar(c);
 	client_add_tab_bar(c);
-	client_add_dim_node(c);
 
 	c->droparea = wlr_scene_rect_create(c->scene, 0, 0, (float[4]){0});
 	wlr_scene_node_lower_to_bottom(&c->droparea->node);
@@ -1541,23 +1366,14 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 	wlr_scene_node_set_enabled(&c->droparea->node, false);
 	client_set_drop_area_color(c);
 
-	c->border = wlr_scene_rect_create(
-		c->scene, 0, 0, c->isurgent ? config.urgentcolor : config.bordercolor);
-	wlr_scene_node_lower_to_bottom(&c->border->node);
-	wlr_scene_node_set_position(&c->border->node, 0, 0);
-	wlr_scene_rect_set_corner_radii(c->border,
-									corner_radii_all(config.border_radius));
-	wlr_scene_node_set_enabled(&c->border->node, true);
-
-	c->shadow =
-		wlr_scene_shadow_create(c->scene, 0, 0, config.border_radius,
-								config.shadows_blur, config.shadowscolor);
-
-	c->blur = wlr_scene_blur_create(c->scene, 0, 0);
-	wlr_scene_node_lower_to_bottom(&c->blur->node);
-
-	wlr_scene_node_lower_to_bottom(&c->shadow->node);
-	wlr_scene_node_set_enabled(&c->shadow->node, true);
+	for (int i = 0; i < 4; i++) {
+		c->border[i] = wlr_scene_rect_create(
+			c->scene, 0, 0,
+			c->isurgent ? config.urgentcolor : config.bordercolor);
+		wlr_scene_node_lower_to_bottom(&c->border[i]->node);
+		wlr_scene_node_set_position(&c->border[i]->node, 0, 0);
+		wlr_scene_node_set_enabled(&c->border[i]->node, true);
+	}
 
 	c->shield =
 		wlr_scene_rect_create(c->scene, 0, 0, (float[4]){0, 0, 0, 0xff});
@@ -1577,9 +1393,6 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 								WLR_EDGE_RIGHT);
 	}
 
-	
-	wlr_scene_node_for_each_buffer(&c->scene_surface->node,
-								   iter_xdg_scene_buffers, c);
 	wlr_scene_node_set_position(&c->scene_surface->node, c->bw, c->bw);
 
 	
@@ -1587,7 +1400,6 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 
 	c->is_pending_open_animation = true;
 	resize(c, c->geom, (ResizeOpts){.interact = 0});
-	printstatus(IPC_WATCH_ARRANGGE);
 }
 
 static bool client_xdg_size_pending(Client *c) {
@@ -1646,6 +1458,8 @@ void handle_client_commit(struct wl_listener *listener, void *data) {
 	if (!c || c->iskilling || c->animation.tagouting || c->animation.tagouted ||
 		c->animation.tagining)
 		return;
+
+	c->opacity_needs_apply = true;
 
 	if (c->configure_serial &&
 		c->configure_serial <= c->xdg->current.configure_serial)
@@ -1813,11 +1627,6 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 	client_remove_group_bar(c);
 	client_remove_tab_bar(c);
 
-	if (c->dim_node) {
-		melonwc_dim_node_destroy(c->dim_node);
-		c->dim_node = NULL;
-	}
-
 	if (c->image_capture_scene) {
 		wlr_scene_node_destroy(&c->image_capture_scene->tree.node);
 		c->image_capture_scene = NULL;
@@ -1829,7 +1638,6 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 
 	wlr_scene_node_destroy(&c->scene->node);
 
-	printstatus(IPC_WATCH_ARRANGGE);
 	pointer_process_motion(0, NULL, 0, 0, 0, 0);
 }
 
@@ -1931,8 +1739,6 @@ void handle_client_set_title(struct wl_listener *listener, void *data) {
 				.app_id = c->ext_foreign_toplevel->app_id,
 			});
 	}
-	if (c == client_focus_top(c->mon))
-		printstatus(IPC_WATCH_ARRANGGE);
 }
 
 void handle_client_activation_request(struct wl_listener *listener,
@@ -1968,7 +1774,6 @@ void handle_client_activation_request(struct wl_listener *listener,
 		c->isurgent = 1;
 		if (client_surface(c)->mapped)
 			client_update_border_color(c);
-		printstatus(IPC_WATCH_ARRANGGE);
 	}
 }
 
@@ -1976,40 +1781,6 @@ void pending_kill_client(Client *c) {
 	if (!c || c->iskilling)
 		return;
 	client_send_close(c);
-}
-
-bool client_blur_uses_wallpaper(Client *c) {
-	if (!c)
-		return false;
-	return config.blur_optimized ||
-		   blur_layer_on_wallpaper(client_target_layer(c));
-}
-
-void client_sync_blur_optimized(Client *c) {
-	if (!c || !c->blur)
-		return;
-	wlr_scene_blur_set_should_only_blur_bottom_layer(
-		c->blur, client_blur_uses_wallpaper(c));
-}
-
-void iter_xdg_scene_buffers(struct wlr_scene_buffer *buffer, int32_t sx,
-							int32_t sy, void *user_data) {
-	Client *c = user_data;
-
-	struct wlr_scene_surface *scene_surface =
-		wlr_scene_surface_try_from_buffer(buffer);
-	if (!scene_surface) {
-		return;
-	}
-
-	struct wlr_surface *surface = scene_surface->surface;
-	 
-	if (wlr_subsurface_try_from_wlr_surface(surface) != NULL)
-		return;
-
-	if (config.blur && c && !c->no_blur) {
-		client_sync_blur_optimized(c);
-	}
 }
 
 void scene_buffer_apply_opacity(struct wlr_scene_buffer *buffer, int32_t sx,
@@ -2157,7 +1928,6 @@ void client_focus(Client *c, int32_t lift) {
 			client_activate_surface(old_keyboard_focus_surface, 0);
 		}
 	}
-	printstatus(IPC_WATCH_ARRANGGE);
 
 	if (!c) {
 
@@ -2301,7 +2071,6 @@ toggleseltags:
 	if (changefocus)
 		client_focus(client_focus_top(m), 1);
 	arrange(m, want_animation, true);
-	printstatus(IPC_WATCH_ARRANGGE);
 }
 
 void client_switch_view(const Arg *arg, bool want_animation) {
@@ -2338,7 +2107,6 @@ void tag_client(const Arg *arg, Client *target_client) {
 	}
 
 	client_focus(target_client, 1);
-	printstatus(IPC_WATCH_ARRANGGE);
 }
 
 void show_hide_client(Client *c) {
@@ -2525,7 +2293,7 @@ void client_set_floating(Client *c, int32_t floating, bool want_animation) {
 				c->float_geom.height = c->mon->w.height * 0.9;
 				window_size_outofrange = true;
 			}
-			if (window_size_outofrange) {
+			if (!c->iscustompos || window_size_outofrange) {
 				c->float_geom =
 					client_center_geometry(c, c->mon, c->float_geom, 0, 0);
 			}
@@ -2567,7 +2335,6 @@ void client_set_floating(Client *c, int32_t floating, bool want_animation) {
 	}
 
 	client_update_border_color(c);
-	printstatus(IPC_WATCH_ARRANGGE);
 }
 
 void client_set_fullscreen(
@@ -2580,6 +2347,8 @@ void client_set_fullscreen(
 		return;
 
 	c->isfullscreen = fullscreen;
+	c->focus_opacity_dirty = true;
+	request_fresh_all_monitors();
 
 	client_notify_fullscreen(c, fullscreen);
 	client_pending_fullscreen_state(c, fullscreen);
@@ -2931,22 +2700,12 @@ void client_update_border_color(Client *c) {
 		return;
 
 	float *border_color = get_border_color(c);
-	float *dim_color = get_dim_color(c);
 	memcpy(c->opacity_animation.target_border_color, border_color,
 		   sizeof(c->opacity_animation.target_border_color));
-	memcpy(c->opacity_animation.target_dim_color, dim_color,
-		   sizeof(c->opacity_animation.target_dim_color));
-	client_set_state_colors(c, border_color, dim_color);
-}
-
-void client_add_dim_node(Client *c) {
-	c->dim_node =
-		melonwc_dim_node_create(c->scene_surface, config.dim_unfocused_color);
-	if (!c->dim_node) {
-		return;
-	}
-
-	melonwc_dim_node_set_enabled(c->dim_node, false);
+	if (!c->opacity_animation.running)
+		memcpy(c->opacity_animation.current_border_color, border_color,
+			   sizeof(c->opacity_animation.current_border_color));
+	client_set_state_colors(c, border_color);
 }
 
 void client_exchange(Client *c1, Client *c2) {
@@ -3348,7 +3107,6 @@ void client_sync_layer(Client *c) {
 	client_update_input_penetration(c);
 	if (c->scene->node.parent != server.layers[client_target_layer(c)])
 		client_reparent_group(c);
-	client_sync_blur_optimized(c);
 }
 
 bool client_wants_group_bar(Client *c) {
@@ -3497,7 +3255,6 @@ void client_reparent_group(Client *c) {
 									server.layers[layer]);
 		}
 		wlr_scene_node_reparent(&cur->scene->node, server.layers[layer]);
-		client_sync_blur_optimized(cur);
 		cur = cur->group_next;
 	}
 

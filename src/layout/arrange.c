@@ -1,6 +1,7 @@
 #include "melonwc/layout/arrange.h"
 #include "melonwc/animation/tag.h"
 #include "melonwc/common/server.h"
+#include "melonwc/common/util.h"
 #include "melonwc/dispatch/bind.h"
 #include "melonwc/input/pointer.h"
 #include "melonwc/ipc/ipc.h"
@@ -11,6 +12,7 @@
 #include "melonwc/manage/monitor.h"
 #include "melonwc/manage/tab.h"
 #include <assert.h>
+#include <stdlib.h>
 #include <wlr/types/wlr_cursor.h>
 
 void set_size_per(Monitor *m, Client *c, bool reset_proportion) {
@@ -294,18 +296,14 @@ bool special_keep_bg_client(Monitor *m, Client *c) {
 			 (c->tags & (1 << (m->pertag->prevtag - 1)))) ||
 			(c->tags & (m->tagset[m->seltags ^ 1] & ~TAG0_MASK)));
 }
-void reset_size_per_mon(Monitor *m, double total_left_stack_weight,
-						double total_right_stack_weight,
+void reset_size_per_mon(Monitor *m, Client **clients, int32_t count,
 						double total_stack_weight, double total_master_weight,
 						int32_t master_num, int32_t stack_num) {
-	Client *c = NULL;
-	int32_t i = 0;
 	uint32_t tag = get_mon_curtag(m);
 	uint32_t nmasters = m->pertag->nmasters[tag];
 
-	wl_list_for_each(c, &server.clients, link) {
-		if (!VISIBLEON(c, m) || !ISFAKETILED(c))
-			continue;
+	for (int32_t i = 0; i < count; i++) {
+		Client *c = clients[i];
 
 		if (total_master_weight > 0.0 && i < nmasters) {
 			c->ismaster = true;
@@ -329,25 +327,38 @@ void reset_size_per_mon(Monitor *m, double total_left_stack_weight,
 					? c->stack_size_weight / total_stack_weight
 					: (stack_num > 0 ? 1.0f / stack_num : 1.0f);
 		}
-		i++;
 
 		check_size_per_valid(c);
 	}
 }
 
 
+static Client **tile_clients;
+static int32_t tile_clients_cap;
+
+static void add_tile_client(Client *c, int32_t *count) {
+	if (*count >= tile_clients_cap) {
+		int32_t new_cap = tile_clients_cap ? tile_clients_cap * 2 : 16;
+		Client **new_list =
+			realloc(tile_clients, sizeof(*new_list) * new_cap);
+		if (!new_list)
+			die("realloc:");
+		tile_clients = new_list;
+		tile_clients_cap = new_cap;
+	}
+	tile_clients[(*count)++] = c;
+}
+
 void pre_calculate_before_arrange(Monitor *m, bool want_animation,
 								  bool from_view, bool only_calculate) {
 	Client *c = NULL;
 	double total_stack_weight = 0;
 	double total_master_weight = 0;
-	double total_right_stack_weight = 0;
-	double total_left_stack_weight = 0;
 	int32_t i = 0;
 	int32_t nmasters = 0;
-	int32_t stack_index = 0;
 	int32_t master_num = 0;
 	int32_t stack_num = 0;
+	int32_t tile_client_count = 0;
 
 	m->visible_clients = 0;
 	m->visible_tiling_clients = 0;
@@ -412,16 +423,8 @@ void pre_calculate_before_arrange(Monitor *m, bool want_animation,
 					} else {
 						stack_num++;
 						total_stack_weight += c->stack_size_weight;
-						stack_index = i - nmasters;
-						if ((stack_index % 2) ^
-							(m->visible_tiling_clients % 2 == 0)) {
-							c->isleftstack = false;
-							total_right_stack_weight += c->stack_size_weight;
-						} else {
-							c->isleftstack = true;
-							total_left_stack_weight += c->stack_size_weight;
-						}
 					}
+					add_tile_client(c, &tile_client_count);
 					i++;
 				}
 
@@ -448,9 +451,8 @@ void pre_calculate_before_arrange(Monitor *m, bool want_animation,
 		}
 	}
 
-	reset_size_per_mon(m, total_left_stack_weight, total_right_stack_weight,
-					   total_stack_weight, total_master_weight, master_num,
-					   stack_num);
+	reset_size_per_mon(m, tile_clients, tile_client_count, total_stack_weight,
+					   total_master_weight, master_num, stack_num);
 
 	special_update_dim(m);
 }
@@ -648,5 +650,5 @@ void arrange(Monitor *m, bool want_animation, bool from_view) {
 		check_idle_inhibitor(NULL);
 	}
 
-	printstatus(IPC_WATCH_ARRANGGE);
+	workspace_notify();
 }

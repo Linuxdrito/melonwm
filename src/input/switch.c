@@ -2,7 +2,6 @@
 #include "melonwc/common/server.h"
 #include "melonwc/config/parse.h"
 #include "melonwc/input/device.h"
-#include "melonwc/ipc/ipc.h"
 #include <wlr/backend/libinput.h>
 #include <wlr/types/wlr_input_device.h>
 #include <wlr/types/wlr_switch.h>
@@ -16,7 +15,6 @@ void handle_switch_toggle(struct wl_listener *listener, void *data) {
 	SwitchBinding *s;
 	int32_t ji;
 
-	ipc_notify_device_event(&sw->wlr_switch->base);
 
 	for (ji = 0; ji < config.switch_bindings_count; ji++) {
 		s = &config.switch_bindings[ji];

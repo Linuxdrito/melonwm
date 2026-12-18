@@ -7,18 +7,24 @@
 #include "melonwc/manage/client.h"
 #include "melonwc/manage/monitor.h"
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_subcompositor.h>
 
+static inline double bezier_axis(double t, double p1, double p2) {
+	double a = 1.0 - 3.0 * p2 + 3.0 * p1;
+	double b = 3.0 * p2 - 6.0 * p1;
+	double c = 3.0 * p1;
+	return ((a * t + b) * t + c) * t;
+}
+
 static struct dvec2 calculate_bezier_curve_for(double t,
 											   const double curve[4]) {
 	struct dvec2 point;
-	point.x = 3 * t * (1 - t) * (1 - t) * curve[0] +
-			  3 * t * t * (1 - t) * curve[2] + t * t * t;
-
-	point.y = 3 * t * (1 - t) * (1 - t) * curve[1] +
-			  3 * t * t * (1 - t) * curve[3] + t * t * t;
+	point.x = bezier_axis(t, curve[0], curve[2]);
+	point.y = bezier_axis(t, curve[1], curve[3]);
 	return point;
 }
 
@@ -47,17 +53,27 @@ double animation_curve_ease(const AnimationCurve *curve, double progress) {
 	if (curve->type == ANIMATION_CURVE_NAMED)
 		return apply_named_easing(curve->easing, progress);
 
-	const double *bezier = curve->bezier;
-	double low = 0.0;
-	double high = 1.0;
-	for (int i = 0; i < 24; i++) {
-		double mid = (low + high) / 2.0;
-		if (calculate_bezier_curve_for(mid, bezier).x < progress)
-			low = mid;
-		else
-			high = mid;
+	const double x1 = curve->bezier[0];
+	const double y1 = curve->bezier[1];
+	const double x2 = curve->bezier[2];
+	const double y2 = curve->bezier[3];
+	double t = progress;
+	for (int i = 0; i < 8; i++) {
+		double x = bezier_axis(t, x1, x2) - progress;
+		if (fabs(x) < 1e-7)
+			break;
+		double a = 1.0 - 3.0 * x2 + 3.0 * x1;
+		double b = 3.0 * x2 - 6.0 * x1;
+		double dx = (3.0 * a * t + 2.0 * b) * t + 3.0 * x1;
+		if (fabs(dx) < 1e-7)
+			break;
+		t -= x / dx;
+		if (t < 0.0)
+			t = 0.0;
+		else if (t > 1.0)
+			t = 1.0;
 	}
-	return calculate_bezier_curve_for((low + high) / 2.0, bezier).y;
+	return bezier_axis(t, y1, y2);
 }
 
 uint32_t animation_curve_duration_ms(const AnimationCurve *curve,
@@ -217,10 +233,23 @@ static double apply_named_easing(enum animation_easing easing, double t) {
 double find_animation_curve_for(double t, const AnimationCurve *curve) {
 	return animation_curve_ease(curve, t);
 }
+static SnapshotMetadata *snapshot_meta_free_list;
+
+static SnapshotMetadata *snapshot_meta_alloc(void) {
+	SnapshotMetadata *meta = snapshot_meta_free_list;
+	if (meta) {
+		snapshot_meta_free_list = meta->next_free;
+		memset(meta, 0, sizeof(*meta));
+		return meta;
+	}
+	return calloc(1, sizeof(*meta));
+}
+
 void handle_snapshot_meta_destroy(struct wl_listener *listener, void *data) {
 	SnapshotMetadata *meta = wl_container_of(listener, meta, destroy);
 	wl_list_remove(&meta->destroy.link);
-	free(meta);
+	meta->next_free = snapshot_meta_free_list;
+	snapshot_meta_free_list = meta;
 }
 double find_animation_curve_at(double t, int32_t type) {
 	return animation_curve_ease(animation_curve_for_type(type), t);
@@ -273,25 +302,27 @@ bool scene_node_snapshot(struct wlr_scene_node *node, int32_t lx, int32_t ly,
 			wlr_scene_buffer_from_node(node);
 
 		
-		struct wlr_scene_tree *wrapper = wlr_scene_tree_create(snapshot_tree);
-		if (wrapper == NULL) {
+		struct wlr_scene_buffer *snapshot_buffer =
+			wlr_scene_buffer_create(snapshot_tree, NULL);
+		if (snapshot_buffer == NULL)
 			return false;
-		}
-		snapshot_node = &wrapper->node; 
 										
 
 		
-		SnapshotMetadata *meta = calloc(1, sizeof(SnapshotMetadata));
+		SnapshotMetadata *meta = snapshot_meta_alloc();
 		if (meta == NULL) {
-			wlr_scene_node_destroy(&wrapper->node);
+			wlr_scene_node_destroy(&snapshot_buffer->node);
 			return false;
 		}
 		meta->orig_width = scene_buffer->dst_width;
 		meta->orig_height = scene_buffer->dst_height;
 		meta->orig_src_box = scene_buffer->src_box;
-		meta->orig_x = 0;
-		meta->orig_y = 0;
+		meta->orig_x = lx;
+		meta->orig_y = ly;
 		meta->type = Snapshot;
+		meta->scene_node.type = Snapshot;
+		meta->scene_node.owner = meta;
+		snapshot_buffer->node.data = &meta->scene_node;
 
 		struct wlr_scene_surface *scene_surface =
 			wlr_scene_surface_try_from_buffer(scene_buffer);
@@ -303,17 +334,11 @@ bool scene_node_snapshot(struct wlr_scene_node *node, int32_t lx, int32_t ly,
 		
 		
 		meta->destroy.notify = handle_snapshot_meta_destroy;
-		wl_signal_add(&wrapper->node.events.destroy, &meta->destroy);
-		melonwc_scene_node_set(&wrapper->node, Snapshot, meta);
+		wl_signal_add(&snapshot_buffer->node.events.destroy, &meta->destroy);
 
 		
 		
-		struct wlr_scene_buffer *snapshot_buffer =
-			wlr_scene_buffer_create(wrapper, NULL);
-		if (snapshot_buffer == NULL) {
-			wlr_scene_node_destroy(&wrapper->node);
-			return false;
-		}
+
 
 		 
 
@@ -337,8 +362,6 @@ bool scene_node_snapshot(struct wlr_scene_node *node, int32_t lx, int32_t ly,
 
 		
 		wlr_scene_buffer_set_opacity(snapshot_buffer, scene_buffer->opacity);
-		wlr_scene_buffer_set_corner_radii(snapshot_buffer,
-										  scene_buffer->corners);
 
 		if (scene_surface != NULL && scene_surface->surface->buffer != NULL) {
 			wlr_scene_buffer_set_buffer(snapshot_buffer,
@@ -346,32 +369,9 @@ bool scene_node_snapshot(struct wlr_scene_node *node, int32_t lx, int32_t ly,
 		} else {
 			wlr_scene_buffer_set_buffer(snapshot_buffer, scene_buffer->buffer);
 		}
+		snapshot_node = &snapshot_buffer->node;
 		break;
 	}
-	case WLR_SCENE_NODE_SHADOW: {
-		struct wlr_scene_shadow *scene_shadow =
-			wlr_scene_shadow_from_node(node);
-
-		struct wlr_scene_shadow *snapshot_shadow = wlr_scene_shadow_create(
-			snapshot_tree, scene_shadow->width, scene_shadow->height,
-			scene_shadow->corner_radius, scene_shadow->blur_sigma,
-			scene_shadow->color);
-		if (snapshot_shadow == NULL) {
-			return false;
-		}
-		snapshot_node = &snapshot_shadow->node;
-
-		wlr_scene_shadow_set_clipped_region(snapshot_shadow,
-											scene_shadow->clipped_region);
-
-		wlr_scene_node_set_enabled(&snapshot_shadow->node, false);
-
-		break;
-	}
-	case WLR_SCENE_NODE_BLUR:
-		break;
-	case WLR_SCENE_NODE_OPTIMIZED_BLUR:
-		return true;
 	}
 
 	if (snapshot_node != NULL) {

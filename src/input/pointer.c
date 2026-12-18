@@ -9,7 +9,6 @@
 #include "melonwc/input/keyboard.h"
 #include "melonwc/input/seat.h"
 #include "melonwc/input/trackpad.h"
-#include "melonwc/ipc/ipc.h"
 #include "melonwc/layout/arrange.h"
 #include "melonwc/layout/layout.h"
 #include "melonwc/manage/client.h"
@@ -19,7 +18,7 @@
 #include "melonwc/manage/monitor.h"
 #include "melonwc/manage/tab.h"
 #include "melonwc/switcher/switcher.h"
-#include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_scene.h>
 #include <wlr/backend/libinput.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_data_device.h>
@@ -349,7 +348,6 @@ handle_cursor_axis(struct wl_listener *listener, void *data) {
 	 
 
 	struct wlr_pointer_axis_event *event = data;
-	ipc_notify_device_event(&event->pointer->base);
 	uint32_t mods;
 	AxisBinding *a;
 	int32_t ji;
@@ -417,7 +415,6 @@ void
 handle_cursor_button(struct wl_listener *listener, void *data) {
 	struct wlr_pointer_button_event *event = data;
 
-	ipc_notify_device_event(&event->pointer->base);
 
 	if (!pointer_process_button_press(event))
 		melonwc_seat_pointer_notify_button(server.seat, event->time_msec,
@@ -753,7 +750,6 @@ void handle_cursor_motion_absolute(struct wl_listener *listener, void *data) {
 	struct wlr_pointer_motion_absolute_event *event = data;
 	double lx, ly, dx, dy;
 
-	ipc_notify_device_event(&event->pointer->base);
 
 	if (check_trackpad_disabled(event->pointer)) {
 		return;
@@ -1169,11 +1165,8 @@ void pointer_process_motion(uint32_t time, struct wlr_input_device *device,
 		pointer_cursor_activity();
 		wlr_idle_notifier_v1_notify_activity(server.idle_notifier, server.seat);
 
-		Monitor *oldmon = server.selected_monitor;
 		set_selected_monitor(
 			monitor_at_point(server.cursor->x, server.cursor->y));
-		if (oldmon != server.selected_monitor)
-			printstatus(IPC_WATCH_MONITOR | IPC_WATCH_ALL_MONITORS);
 	}
 
 	 
@@ -1261,7 +1254,8 @@ void pointer_process_motion(uint32_t time, struct wlr_input_device *device,
 	 
 
 
-	if (!surface && !server.seat->drag && !server.cursor_hidden)
+	if (!surface && !server.seat->drag && !server.cursor_hidden &&
+		server.selected_monitor)
 		wlr_cursor_set_xcursor(server.cursor, server.cursor_manager, "default");
 
 	(void)should_lock;
@@ -1279,7 +1273,6 @@ void handle_cursor_motion(struct wl_listener *listener, void *data) {
 	 
 
 	struct wlr_pointer_motion_event *event = data;
-	ipc_notify_device_event(&event->pointer->base);
 	 
 
 

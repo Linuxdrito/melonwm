@@ -11,10 +11,7 @@ typedef struct InputDevice {
 	struct libinput_device *libinput_device;
 	struct wl_listener destroy_listener;
 	void *device_data;
-	bool standalone;  
-
-	struct wl_listener
-		key_watch;  
+	bool standalone;
 } InputDevice;
 
 void handle_input_device_destroy(struct wl_listener *listener, void *data);

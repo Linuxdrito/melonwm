@@ -1,12 +1,12 @@
 #ifndef __ANIMATION_COMMON_H__
 #define __ANIMATION_COMMON_H__ 1
 
+#include "melonwc/common/scene_node.h"
 #include "melonwc/config/parse.h"
-#include <scenefx/types/fx/clipped_region.h>
-#include <scenefx/types/wlr_scene.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <wayland-server-core.h>
+#include <wlr/types/wlr_scene.h>
 #include <wlr/util/box.h>
 
  
@@ -45,9 +45,6 @@ struct melonwc_opacity_animation {
 	float current_border_color[4];
 	float target_border_color[4];
 	float initial_border_color[4];
-	float current_dim_color[4];
-	float target_dim_color[4];
-	float initial_dim_color[4];
 };
 
 typedef struct {
@@ -55,7 +52,6 @@ typedef struct {
 	float height_scale;
 	int32_t width;
 	int32_t height;
-	struct fx_corner_radii corner_location;
 	bool should_scale;
 } BufferData;
 
@@ -68,6 +64,8 @@ typedef struct SnapshotMetadata {
 	int32_t orig_y;
 	bool is_subsurface;
 	struct wl_listener destroy;
+	MelonwcSceneNode scene_node;
+	struct SnapshotMetadata *next_free;
 } SnapshotMetadata;
 
 double find_animation_curve_for(double t, const AnimationCurve *curve);

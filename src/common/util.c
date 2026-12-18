@@ -68,32 +68,84 @@ int32_t fd_set_nonblock(int32_t fd) {
 	return 0;
 }
 
-int32_t regex_match(const char *pattern, const char *str) {
-	int32_t errnum;
-	PCRE2_SIZE erroffset;
+typedef struct RegexCacheEntry {
+	char *pattern;
+	pcre2_code *re;
+	pcre2_match_data *match_data;
+	struct RegexCacheEntry *next;
+} RegexCacheEntry;
 
-	if (!pattern || !str) {
-		return 0;
+static RegexCacheEntry *regex_cache;
+
+static RegexCacheEntry *regex_cache_get(const char *pattern) {
+	if (!pattern)
+		return NULL;
+
+	for (RegexCacheEntry *entry = regex_cache; entry; entry = entry->next) {
+		if (strcmp(entry->pattern, pattern) == 0)
+			return entry;
 	}
 
+	int32_t errnum;
+	PCRE2_SIZE erroffset;
 	pcre2_code *re = pcre2_compile((PCRE2_SPTR)pattern, PCRE2_ZERO_TERMINATED,
-								   PCRE2_UTF, 
-								   &errnum, &erroffset, NULL);
+								   PCRE2_UTF, &errnum, &erroffset, NULL);
 	if (!re) {
 		PCRE2_UCHAR errbuf[256];
 		pcre2_get_error_message(errnum, errbuf, sizeof(errbuf));
-		melonwc_error(false, WLR_ERROR, "PCRE2 error: %s at offset %zu\n", errbuf,
-					erroffset);
-		return 0;
+		melonwc_error(false, WLR_ERROR, "PCRE2 error: %s at offset %zu\n",
+					  errbuf, erroffset);
+		return NULL;
 	}
 
-	pcre2_match_data *match_data =
-		pcre2_match_data_create_from_pattern(re, NULL);
-	int32_t ret =
-		pcre2_match(re, (PCRE2_SPTR)str, strlen(str), 0, 0, match_data, NULL);
+	RegexCacheEntry *entry = calloc(1, sizeof(*entry));
+	if (!entry) {
+		pcre2_code_free(re);
+		return NULL;
+	}
+	entry->pattern = strdup(pattern);
+	entry->match_data = pcre2_match_data_create_from_pattern(re, NULL);
+	if (!entry->pattern || !entry->match_data) {
+		free(entry->pattern);
+		pcre2_match_data_free(entry->match_data);
+		pcre2_code_free(re);
+		free(entry);
+		return NULL;
+	}
+	entry->re = re;
+	entry->next = regex_cache;
+	regex_cache = entry;
+	return entry;
+}
 
-	pcre2_match_data_free(match_data);
-	pcre2_code_free(re);
+void regex_precompile(const char *pattern) {
+	if (pattern)
+		(void)regex_cache_get(pattern);
+}
+
+void regex_cache_fini(void) {
+	RegexCacheEntry *entry = regex_cache;
+	while (entry) {
+		RegexCacheEntry *next = entry->next;
+		free(entry->pattern);
+		pcre2_match_data_free(entry->match_data);
+		pcre2_code_free(entry->re);
+		free(entry);
+		entry = next;
+	}
+	regex_cache = NULL;
+}
+
+int32_t regex_match(const char *pattern, const char *str) {
+	if (!pattern || !str)
+		return 0;
+
+	RegexCacheEntry *entry = regex_cache_get(pattern);
+	if (!entry)
+		return 0;
+
+	int32_t ret = pcre2_match(entry->re, (PCRE2_SPTR)str, strlen(str), 0, 0,
+							  entry->match_data, NULL);
 	return ret >= 0;
 }
 

@@ -10,7 +10,6 @@
 #include "melonwc/input/keyboard.h"
 #include "melonwc/input/pointer.h"
 #include "melonwc/input/seat.h"
-#include "melonwc/ipc/ipc.h"
 #include "melonwc/layout/arrange.h"
 #include "melonwc/layout/layout.h"
 #include "melonwc/manage/client.h"
@@ -19,7 +18,7 @@
 #include "melonwc/manage/monitor.h"
 #include "melonwc/switcher/switcher.h"
 #include <math.h>
-#include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_scene.h>
 #include <wlr/backend/libinput.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_data_device.h>

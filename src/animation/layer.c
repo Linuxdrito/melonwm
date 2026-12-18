@@ -1,5 +1,6 @@
 #include "melonwc/animation/layer.h"
 #include "melonwc/animation/common.h"
+#include <math.h>
 #include "melonwc/common/server.h"
 #include "melonwc/common/util.h"
 #include "melonwc/manage/client.h"
@@ -246,49 +247,6 @@ void layer_draw_shield(LayerSurface *l) {
 	}
 }
 
-void layer_draw_shadow(LayerSurface *l) {
-	if (!l->mapped || !l->shadow)
-		return;
-
-	if (!config.shadows || !config.layer_shadows || l->no_shadow) {
-		wlr_scene_shadow_set_size(l->shadow, 0, 0);
-		return;
-	}
-
-	int32_t width, height;
-	layer_actual_size(l, &width, &height);
-
-	int32_t delta = config.shadows_size;
-
-	struct wlr_box layer_box = {
-		.x = 0,
-		.y = 0,
-		.width = width,
-		.height = height,
-	};
-
-	struct wlr_box shadow_box = {
-		.x = config.shadows_position_x,
-		.y = config.shadows_position_y,
-		.width = width + 2 * delta,
-		.height = height + 2 * delta,
-	};
-
-	struct wlr_box intersection_box;
-	wlr_box_intersection(&intersection_box, &layer_box, &shadow_box);
-	intersection_box.x -= config.shadows_position_x;
-	intersection_box.y -= config.shadows_position_y;
-
-	struct clipped_region clipped_region = {
-		.area = intersection_box,
-		.corners = corner_radii_all(config.border_radius),
-	};
-
-	wlr_scene_node_set_position(&l->shadow->node, shadow_box.x, shadow_box.y);
-
-	wlr_scene_shadow_set_size(l->shadow, shadow_box.width, shadow_box.height);
-	wlr_scene_shadow_set_clipped_region(l->shadow, clipped_region);
-}
 void layer_scene_buffer_apply_effect(struct wlr_scene_buffer *buffer,
 									 int32_t sx, int32_t sy, void *data) {
 	BufferData *buffer_data = (BufferData *)data;
@@ -324,15 +282,19 @@ void fadeout_layer_animation_next_tick(LayerSurface *l) {
 
 	int32_t type = l->animation.action;
 	double factor = find_animation_curve_at(animation_passed, type);
-	int32_t width = l->animation.initial.width +
-					(l->current.width - l->animation.initial.width) * factor;
-	int32_t height = l->animation.initial.height +
-					 (l->current.height - l->animation.initial.height) * factor;
+	int32_t width = (int32_t)llround(
+		l->animation.initial.width +
+		(l->current.width - l->animation.initial.width) * factor);
+	int32_t height = (int32_t)llround(
+		l->animation.initial.height +
+		(l->current.height - l->animation.initial.height) * factor);
 
-	int32_t x = l->animation.initial.x +
-				(l->current.x - l->animation.initial.x) * factor;
-	int32_t y = l->animation.initial.y +
-				(l->current.y - l->animation.initial.y) * factor;
+	int32_t x = (int32_t)llround(
+		l->animation.initial.x +
+		(l->current.x - l->animation.initial.x) * factor);
+	int32_t y = (int32_t)llround(
+		l->animation.initial.y +
+		(l->current.y - l->animation.initial.y) * factor);
 
 	wlr_scene_node_set_position(&l->scene->node, x, y);
 
@@ -436,15 +398,19 @@ void layer_animation_next_tick(LayerSurface *l) {
 	int32_t type = l->animation.action == NONE ? MOVE : l->animation.action;
 	double factor = find_animation_curve_at(animation_passed, type);
 
-	int32_t width = l->animation.initial.width +
-					(l->current.width - l->animation.initial.width) * factor;
-	int32_t height = l->animation.initial.height +
-					 (l->current.height - l->animation.initial.height) * factor;
+	int32_t width = (int32_t)llround(
+		l->animation.initial.width +
+		(l->current.width - l->animation.initial.width) * factor);
+	int32_t height = (int32_t)llround(
+		l->animation.initial.height +
+		(l->current.height - l->animation.initial.height) * factor);
 
-	int32_t x = l->animation.initial.x +
-				(l->current.x - l->animation.initial.x) * factor;
-	int32_t y = l->animation.initial.y +
-				(l->current.y - l->animation.initial.y) * factor;
+	int32_t x = (int32_t)llround(
+		l->animation.initial.x +
+		(l->current.x - l->animation.initial.x) * factor);
+	int32_t y = (int32_t)llround(
+		l->animation.initial.y +
+		(l->current.y - l->animation.initial.y) * factor);
 
 	double opacity_eased_progress =
 		find_animation_curve_at(animation_passed, OPAFADEIN);
@@ -455,10 +421,6 @@ void layer_animation_next_tick(LayerSurface *l) {
 							   1.0f);
 
 	if (config.animation_fade_in) {
-		if (config.blur && !l->no_blur && !layer_blur_uses_wallpaper(l)) {
-			wlr_scene_blur_set_strength(l->blur, opacity);
-			wlr_scene_blur_set_alpha(l->blur, opacity);
-		}
 		wlr_scene_node_for_each_buffer(&l->scene->node,
 									   scene_buffer_apply_opacity, &opacity);
 	}
@@ -494,9 +456,7 @@ void layer_animation_next_tick(LayerSurface *l) {
 		.height = animated.height,
 	};
 
-	if (config.blur && config.blur_layer && !l->no_blur && l->blur)
-		wlr_scene_blur_set_size(l->blur, l->animation.current.width,
-								l->animation.current.height);
+
 
 	if (animation_passed >= 1.0) {
 		l->animation.running = false;
@@ -703,10 +663,8 @@ bool layer_draw_frame(LayerSurface *l) {
 		!l->no_animation) {
 		layer_animation_next_tick(l);
 		layer_draw_shield(l);
-		layer_draw_shadow(l);
 	} else {
 		layer_draw_shield(l);
-		layer_draw_shadow(l);
 		l->need_output_flush = false;
 	}
 	return true;
